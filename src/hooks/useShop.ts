@@ -1,0 +1,167 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Q } from '@nozbe/watermelondb';
+import { database, collections } from '../db';
+import { useUserStore } from '../store/useUserStore';
+import type ShopItem from '../db/models/ShopItem';
+import type ShopPurchase from '../db/models/ShopPurchase';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+export interface CreateItemParams {
+  name:         string;
+  description?: string;
+  icon?:        string;
+  coinCost:     number;
+}
+
+export interface PurchaseResult {
+  success:      boolean;
+  errorMessage?: string;
+  coinsSpent:   number;
+  coinsRemaining: number;
+}
+
+// ─── Hook ─────────────────────────────────────────────────────────────────────
+interface UseShopReturn {
+  items:            ShopItem[];
+  purchases:        ShopPurchase[];
+  loading:          boolean;
+  purchasesLoading: boolean;
+
+  createItem:   (params: CreateItemParams) => Promise<ShopItem>;
+  updateItem:   (id: string, params: Partial<CreateItemParams>) => Promise<void>;
+  archiveItem:  (id: string) => Promise<void>;
+  deleteItem:   (id: string) => Promise<void>;
+  purchaseItem: (item: ShopItem) => Promise<PurchaseResult>;
+
+  // Derived
+  totalSpent:   number;   // Lifetime coins spent in the shop
+  recentPurchases: ShopPurchase[];  // Last 10
+}
+
+export function useShop(): UseShopReturn {
+  const [items,     setItems]     = useState<ShopItem[]>([]);
+  const [purchases, setPurchases] = useState<ShopPurchase[]>([]);
+  const [loading,   setLoading]   = useState(true);
+  const [purchasesLoading, setPurchasesLoading] = useState(true);
+
+  const coins      = useUserStore((s) => s.coins);
+  const spendCoins = useUserStore((s) => s.spendCoins);
+
+  // ── Reactive queries ───────────────────────────────────────────────────────
+  useEffect(() => {
+    const sub = collections.shopItems
+      .query(Q.where('is_archived', false), Q.sortBy('created_at', Q.asc))
+      .observe()
+      .subscribe((results) => {
+        setItems(results);
+        setLoading(false);
+      });
+    return () => sub.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    const sub = collections.shopPurchases
+      .query(Q.sortBy('purchased_at', Q.desc))
+      .observe()
+      .subscribe((results) => {
+        setPurchases(results);
+        setPurchasesLoading(false);
+      });
+    return () => sub.unsubscribe();
+  }, []);
+
+  // ── Item CRUD ──────────────────────────────────────────────────────────────
+  const createItem = useCallback(async (params: CreateItemParams): Promise<ShopItem> => {
+    return database.write(async () => {
+      return collections.shopItems.create((item) => {
+        item.name        = params.name;
+        item.description = params.description ?? '';
+        item.icon        = params.icon ?? '🎁';
+        item.coinCost    = params.coinCost;
+        item.isArchived  = false;
+      });
+    });
+  }, []);
+
+  const updateItem = useCallback(async (id: string, params: Partial<CreateItemParams>) => {
+    await database.write(async () => {
+      const item = await collections.shopItems.find(id);
+      await item.update((i) => {
+        if (params.name        !== undefined) i.name        = params.name;
+        if (params.description !== undefined) i.description = params.description;
+        if (params.icon        !== undefined) i.icon        = params.icon;
+        if (params.coinCost    !== undefined) i.coinCost    = params.coinCost;
+      });
+    });
+  }, []);
+
+  const archiveItem = useCallback(async (id: string) => {
+    await database.write(async () => {
+      const item = await collections.shopItems.find(id);
+      await item.update((i) => { i.isArchived = true; });
+    });
+  }, []);
+
+  const deleteItem = useCallback(async (id: string) => {
+    await database.write(async () => {
+      const item = await collections.shopItems.find(id);
+      await item.destroyPermanently();
+    });
+  }, []);
+
+  // ── Purchase ───────────────────────────────────────────────────────────────
+  /**
+   * purchaseItem
+   *
+   * 1. Validates the user has enough coins.
+   * 2. Calls spendCoins() which writes to DB + updates store atomically.
+   * 3. Records a ShopPurchase row (snapshot of cost at time of purchase).
+   */
+  const purchaseItem = useCallback(async (item: ShopItem): Promise<PurchaseResult> => {
+    if (coins < item.coinCost) {
+      return {
+        success:      false,
+        errorMessage: `You need ${item.coinCost - coins} more coins`,
+        coinsSpent:   0,
+        coinsRemaining: coins,
+      };
+    }
+
+    const success = await spendCoins(item.coinCost, `Redeemed: ${item.name}`);
+
+    if (!success) {
+      return {
+        success:      false,
+        errorMessage: 'Transaction failed — please try again',
+        coinsSpent:   0,
+        coinsRemaining: coins,
+      };
+    }
+
+    // Record the purchase in the ledger
+    await database.write(async () => {
+      await collections.shopPurchases.create((p) => {
+        p.shopItemId  = item.id;
+        p.coinsSpent  = item.coinCost;
+        p.purchasedAt = new Date();
+      });
+    });
+
+    return {
+      success:        true,
+      coinsSpent:     item.coinCost,
+      coinsRemaining: coins - item.coinCost,
+    };
+  }, [coins, spendCoins]);
+
+  // ── Derived ────────────────────────────────────────────────────────────────
+  const totalSpent = purchases.reduce((sum, p) => sum + p.coinsSpent, 0);
+  const recentPurchases = purchases.slice(0, 10);
+
+  return {
+    items, purchases, loading, purchasesLoading,
+    createItem, updateItem, archiveItem, deleteItem,
+    purchaseItem,
+    totalSpent, recentPurchases,
+  };
+}

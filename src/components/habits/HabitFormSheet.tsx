@@ -1,0 +1,529 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View, Text, TextInput, TouchableOpacity,
+  ScrollView, Modal, Pressable, StyleSheet, Platform,
+} from 'react-native';
+import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { useTheme } from '../../store/useThemeStore';
+import { GlassPanel, GoldDivider } from '../ui';
+import type Habit from '../../db/models/Habit';
+import type { HabitType } from '../../db/models/Habit';
+import type { CreateHabitParams } from '../../hooks/useHabits';
+import { FONTS, FONT_SIZE, SPACING, RADIUS } from '../../constants/theme';
+
+// ─── Presets ──────────────────────────────────────────────────────────────────
+const HABIT_COLORS = [
+  '#7C83FD', '#9B79F0', '#72D97A', '#F4C542',
+  '#E05C6A', '#4FC3F7', '#FFB74D', '#F06292',
+];
+
+const HABIT_ICONS = [
+  '💪', '🏃', '📚', '💧', '🧘', '🎯', '✍️', '🌱',
+  '🍎', '😴', '🧹', '💊', '🎸', '🖊', '🚴', '🏋',
+];
+
+const RECURRENCE_OPTIONS = [
+  { label: 'Every day',       value: 'FREQ=DAILY' },
+  { label: 'Weekdays',        value: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR' },
+  { label: 'Weekends',        value: 'FREQ=WEEKLY;BYDAY=SA,SU' },
+  { label: 'Mon / Wed / Fri', value: 'FREQ=WEEKLY;BYDAY=MO,WE,FR' },
+  { label: 'Weekly',          value: 'FREQ=WEEKLY' },
+];
+
+const TIMER_PRESETS = [
+  { label: '5m',  seconds: 300 },
+  { label: '10m', seconds: 600 },
+  { label: '15m', seconds: 900 },
+  { label: '20m', seconds: 1200 },
+  { label: '30m', seconds: 1800 },
+  { label: '45m', seconds: 2700 },
+  { label: '1h',  seconds: 3600 },
+];
+
+const REMINDER_PRESETS = [
+  { label: '8:00 AM',  time: '08:00' },
+  { label: '12:00 PM', time: '12:00' },
+  { label: '6:00 PM',  time: '18:00' },
+  { label: '8:00 PM',  time: '20:00' },
+  { label: '9:00 PM',  time: '21:00' },
+];
+
+type TypeOption = { id: HabitType; label: string; emoji: string; desc: string };
+const TYPE_OPTIONS: TypeOption[] = [
+  { id: 'boolean', label: 'Yes / No',  emoji: '✓',  desc: 'One tap to complete' },
+  { id: 'numeric', label: 'Count',     emoji: '#',  desc: 'Track a number (reps, glasses…)' },
+  { id: 'timer',   label: 'Timer',     emoji: '⏱', desc: 'Track elapsed time' },
+];
+
+// ─── Props ────────────────────────────────────────────────────────────────────
+interface HabitFormSheetProps {
+  visible:    boolean;
+  habit?:     Habit | null;
+  onSave:     (params: CreateHabitParams) => void;
+  onDelete?:  (id: string) => void;
+  onClose:    () => void;
+}
+
+// ─── Component ────────────────────────────────────────────────────────────────
+export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: HabitFormSheetProps) {
+  const t         = useTheme();
+  const isEditing = !!habit;
+
+  const [name,          setName]          = useState('');
+  const [icon,          setIcon]          = useState(HABIT_ICONS[0]);
+  const [color,         setColor]         = useState(HABIT_COLORS[0]);
+  const [type,          setType]          = useState<HabitType>('boolean');
+  const [target,        setTarget]        = useState('1');
+  const [unit,          setUnit]          = useState('');
+  const [recur,         setRecur]         = useState(RECURRENCE_OPTIONS[0].value);
+  const [reminderTime,  setReminderTime]  = useState('');
+  const [showTimePicker,setShowTimePicker]= useState(false);
+  const [xpReward,      setXpReward]      = useState('15');
+
+  useEffect(() => {
+    if (habit) {
+      setName(habit.name);
+      setIcon(habit.icon);
+      setColor(habit.colorHex);
+      setType(habit.type);
+      setTarget(String(habit.targetValue));
+      setUnit(habit.unitLabel);
+      
+      const rawRule = habit.recurrenceRule || '';
+      const match = rawRule.match(/;REMINDER=(\d{1,2}:\d{2})/);
+      if (match) {
+        setReminderTime(match[1]);
+        setRecur(rawRule.replace(/;REMINDER=\d{1,2}:\d{2}/, ''));
+      } else {
+        setReminderTime('');
+        setRecur(rawRule || RECURRENCE_OPTIONS[0].value);
+      }
+
+      setXpReward(String(habit.xpReward));
+    } else {
+      setName(''); setIcon(HABIT_ICONS[0]); setColor(HABIT_COLORS[0]);
+      setType('boolean'); setTarget('1'); setUnit('');
+      setRecur(RECURRENCE_OPTIONS[0].value); setReminderTime(''); setXpReward('15');
+    }
+  }, [habit, visible]);
+
+  const handleSave = () => {
+    if (!name.trim()) return;
+    const finalRecur = reminderTime ? `${recur};REMINDER=${reminderTime}` : recur;
+    onSave({
+      name:           name.trim(),
+      icon,
+      colorHex:       color,
+      type,
+      targetValue:    parseFloat(target) || 1,
+      unitLabel:      unit.trim(),
+      recurrenceRule: finalRecur,
+      xpReward:       parseInt(xpReward) || 15,
+    });
+    onClose();
+  };
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable
+        style={[styles.scrim, { backgroundColor: 'rgba(10,10,25,0.75)' }]}
+        onPress={onClose}
+      >
+        <Animated.View
+          entering={SlideInDown.springify().damping(22)}
+          exiting={SlideOutDown.duration(220)}
+          style={styles.sheetWrap}
+        >
+          <Pressable style={{ maxHeight: '100%' }}>
+            <GlassPanel padding={false} radius={24} accentBorder style={{ maxHeight: '100%' }}>
+              <View style={styles.handle}>
+                <View style={[styles.handleBar, { backgroundColor: t.bgPanelBorder }]} />
+              </View>
+
+              <ScrollView
+                contentContainerStyle={styles.content}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={true}
+              >
+                <Text style={[styles.title, { color: t.accentGold }]}>
+                  {isEditing ? 'Edit Habit' : 'New Habit'}
+                </Text>
+                <GoldDivider margin={SPACING[3]} />
+
+                {/* Name */}
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Habit name…"
+                  placeholderTextColor={t.textMuted}
+                  style={[styles.nameInput, { color: t.textPrimary, borderColor: color }]}
+                  autoFocus={!isEditing}
+                  maxLength={50}
+                />
+
+                {/* Icon row */}
+                <Text style={[styles.label, { color: t.textMuted }]}>Icon</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  {HABIT_ICONS.map((ic) => (
+                    <TouchableOpacity
+                      key={ic}
+                      onPress={() => setIcon(ic)}
+                      style={[
+                        styles.iconOption,
+                        {
+                          backgroundColor: icon === ic ? `${color}33` : t.bgCard,
+                          borderColor:     icon === ic ? color : t.bgPanelBorder,
+                        },
+                      ]}
+                    >
+                      <Text style={{ fontSize: 20 }}>{ic}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+
+                {/* Color row */}
+                <Text style={[styles.label, { color: t.textMuted }]}>Colour</Text>
+                <View style={styles.colorRow}>
+                  {HABIT_COLORS.map((c) => (
+                    <TouchableOpacity
+                      key={c}
+                      onPress={() => setColor(c)}
+                      style={[
+                        styles.colorSwatch,
+                        { backgroundColor: c },
+                        color === c && styles.colorActive,
+                      ]}
+                    />
+                  ))}
+                </View>
+
+                {/* Type */}
+                <Text style={[styles.label, { color: t.textMuted }]}>Type</Text>
+                {TYPE_OPTIONS.map((opt) => (
+                  <TouchableOpacity
+                    key={opt.id}
+                    onPress={() => setType(opt.id)}
+                    style={[
+                      styles.typeOption,
+                      {
+                        backgroundColor: type === opt.id ? `${color}18` : t.bgCard,
+                        borderColor:     type === opt.id ? color : t.bgPanelBorder,
+                      },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 18, width: 24 }}>{opt.emoji}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.typeLabel, { color: type === opt.id ? color : t.textPrimary }]}>
+                        {opt.label}
+                      </Text>
+                      <Text style={[styles.typeDesc, { color: t.textMuted }]}>{opt.desc}</Text>
+                    </View>
+                    {type === opt.id && (
+                      <Text style={{ color }}>✓</Text>
+                    )}
+                  </TouchableOpacity>
+                ))}
+
+                {/* Target (timer / numeric) */}
+                {type === 'timer' && (
+                  <View style={{ gap: SPACING[2] }}>
+                    <Text style={[styles.label, { color: t.textMuted }]}>Target Duration</Text>
+                    {/* Quick presets */}
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: SPACING[1] }}>
+                      {TIMER_PRESETS.map((p) => {
+                        const isSelected = parseInt(target, 10) === p.seconds;
+                        return (
+                          <TouchableOpacity
+                            key={p.label}
+                            onPress={() => setTarget(String(p.seconds))}
+                            style={[
+                              styles.recurChip,
+                              {
+                                backgroundColor: isSelected ? `${color}22` : t.bgCard,
+                                borderColor:     isSelected ? color : t.bgPanelBorder,
+                                marginRight:     SPACING[2],
+                              },
+                            ]}
+                          >
+                            <Text style={[styles.recurText, { color: isSelected ? color : t.textMuted }]}>
+                              {p.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+
+                    {/* Minutes and Seconds inputs */}
+                    <View style={styles.row}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.subLabel, { color: t.textMuted }]}>Minutes</Text>
+                        <TextInput
+                          value={String(Math.floor((parseInt(target, 10) || 0) / 60))}
+                          onChangeText={(minStr) => {
+                            const min = parseInt(minStr, 10) || 0;
+                            const sec = (parseInt(target, 10) || 0) % 60;
+                            setTarget(String(min * 60 + sec));
+                          }}
+                          keyboardType="numeric"
+                          placeholder="0"
+                          placeholderTextColor={t.textMuted}
+                          style={[styles.smallInput, { color: t.textPrimary, borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.subLabel, { color: t.textMuted }]}>Seconds</Text>
+                        <TextInput
+                          value={String((parseInt(target, 10) || 0) % 60)}
+                          onChangeText={(secStr) => {
+                            const min = Math.floor((parseInt(target, 10) || 0) / 60);
+                            const sec = Math.min(59, parseInt(secStr, 10) || 0);
+                            setTarget(String(min * 60 + sec));
+                          }}
+                          keyboardType="numeric"
+                          placeholder="0"
+                          placeholderTextColor={t.textMuted}
+                          style={[styles.smallInput, { color: t.textPrimary, borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}
+                        />
+                      </View>
+                    </View>
+                  </View>
+                )}
+
+                {type === 'numeric' && (
+                  <View style={styles.row}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.label, { color: t.textMuted }]}>Target count</Text>
+                      <TextInput
+                        value={target}
+                        onChangeText={setTarget}
+                        keyboardType="numeric"
+                        placeholder="10"
+                        placeholderTextColor={t.textMuted}
+                        style={[styles.smallInput, { color: t.textPrimary, borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.label, { color: t.textMuted }]}>Unit label</Text>
+                      <TextInput
+                        value={unit}
+                        onChangeText={setUnit}
+                        placeholder="reps, glasses…"
+                        placeholderTextColor={t.textMuted}
+                        style={[styles.smallInput, { color: t.textPrimary, borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}
+                      />
+                    </View>
+                  </View>
+                )}
+
+                {/* Recurrence */}
+                <Text style={[styles.label, { color: t.textMuted }]}>Schedule</Text>
+                <View style={styles.recurRow}>
+                  {RECURRENCE_OPTIONS.map((opt) => (
+                    <TouchableOpacity
+                      key={opt.value}
+                      onPress={() => setRecur(opt.value)}
+                      style={[
+                        styles.recurChip,
+                        {
+                          backgroundColor: recur === opt.value ? `${color}22` : t.bgCard,
+                          borderColor:     recur === opt.value ? color : t.bgPanelBorder,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.recurText, { color: recur === opt.value ? color : t.textMuted }]}>
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                {/* Reminder Time */}
+                <Text style={[styles.label, { color: t.textMuted }]}>Reminder</Text>
+                <View style={{ gap: SPACING[2] }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    {REMINDER_PRESETS.map((p) => {
+                      const isSelected = reminderTime === p.time;
+                      return (
+                        <TouchableOpacity
+                          key={p.time}
+                          onPress={() => setReminderTime(p.time)}
+                          style={[
+                            styles.recurChip,
+                            {
+                              backgroundColor: isSelected ? `${color}22` : t.bgCard,
+                              borderColor:     isSelected ? color : t.bgPanelBorder,
+                              marginRight:     SPACING[2],
+                            },
+                          ]}
+                        >
+                          <Text style={[styles.recurText, { color: isSelected ? color : t.textMuted }]}>
+                            {p.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+
+                  <View style={styles.dateTimeGroup}>
+                    <TouchableOpacity
+                      style={[styles.dateTimeChip, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard, flex: 1 }]}
+                      onPress={() => setShowTimePicker(true)}
+                    >
+                      <Text style={{ fontSize: 16 }}>🔔</Text>
+                      <Text style={[styles.dateText, { color: reminderTime ? t.textPrimary : t.textMuted }]}>
+                        {reminderTime ? `Reminder at ${formatTimeStr(reminderTime)}` : 'Set custom reminder time'}
+                      </Text>
+                    </TouchableOpacity>
+
+                    {reminderTime ? (
+                      <TouchableOpacity
+                        style={[styles.clearBtn, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}
+                        onPress={() => setReminderTime('')}
+                      >
+                        <Text style={{ color: t.textMuted, fontSize: 14 }}>✕</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                </View>
+
+                {showTimePicker && (
+                  <DateTimePicker
+                    value={reminderDateFromStr(reminderTime)}
+                    mode="time"
+                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    onChange={(event, selectedDate) => {
+                      setShowTimePicker(false);
+                      if (event.type === 'dismissed' || !selectedDate) return;
+                      const h = String(selectedDate.getHours()).padStart(2, '0');
+                      const m = String(selectedDate.getMinutes()).padStart(2, '0');
+                      setReminderTime(`${h}:${m}`);
+                    }}
+                  />
+                )}
+
+                {/* XP reward */}
+                <View style={styles.row}>
+                  <Text style={[styles.label, { color: t.textMuted, flex: 1 }]}>XP reward</Text>
+                  <TextInput
+                    value={xpReward}
+                    onChangeText={setXpReward}
+                    keyboardType="numeric"
+                    style={[styles.smallInput, { color: t.accentGold, borderColor: t.accentGoldDim, backgroundColor: t.bgCard, width: 70, textAlign: 'center' }]}
+                  />
+                </View>
+
+                <GoldDivider margin={SPACING[4]} />
+                <View style={styles.actions}>
+                  {isEditing && onDelete && (
+                    <TouchableOpacity
+                      onPress={() => { onDelete(habit!.id); onClose(); }}
+                      style={[styles.btnDelete, { borderColor: t.accentRed }]}
+                    >
+                      <Text style={[styles.btnText, { color: t.accentRed }]}>Delete</Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity
+                    onPress={onClose}
+                    style={[styles.btnCancel, { borderColor: t.bgPanelBorder }]}
+                  >
+                    <Text style={[styles.btnText, { color: t.textMuted }]}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={handleSave}
+                    style={[styles.btnSave, { backgroundColor: color, opacity: name.trim() ? 1 : 0.5 }]}
+                  >
+                    <Text style={[styles.btnText, { color: '#1A1628' }]}>
+                      {isEditing ? 'Confirm' : 'Add Habit'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
+            </GlassPanel>
+          </Pressable>
+        </Animated.View>
+      </Pressable>
+    </Modal>
+  );
+}
+
+function reminderDateFromStr(timeStr: string): Date {
+  const d = new Date();
+  if (!timeStr) {
+    d.setHours(9, 0, 0, 0);
+    return d;
+  }
+  const [h, m] = timeStr.split(':').map((n) => parseInt(n, 10) || 0);
+  d.setHours(h, m, 0, 0);
+  return d;
+}
+
+function formatTimeStr(timeStr: string): string {
+  const d = reminderDateFromStr(timeStr);
+  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+
+const styles = StyleSheet.create({
+  scrim:     { flex: 1, justifyContent: 'flex-end' },
+  sheetWrap: {
+    margin:       SPACING[3],
+    marginBottom: Platform.OS === 'ios' ? SPACING[6] : SPACING[4],
+    maxHeight:    '88%',
+  },
+  handle:    { alignItems: 'center', paddingTop: SPACING[2] },
+  handleBar: { width: 40, height: 4, borderRadius: RADIUS.full },
+  content:   { padding: SPACING[5], gap: SPACING[3] },
+  title:     { fontFamily: FONTS.displayBold, fontSize: FONT_SIZE.xl, letterSpacing: 1 },
+  label:     { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs, letterSpacing: 1.5, textTransform: 'uppercase' },
+  nameInput: { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.lg, borderBottomWidth: 2, paddingVertical: SPACING[2] },
+  iconOption: { width: 44, height: 44, borderRadius: RADIUS.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginRight: SPACING[2] },
+  colorRow:  { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING[2] },
+  colorSwatch: { width: 32, height: 32, borderRadius: RADIUS.full },
+  colorActive: { borderWidth: 3, borderColor: '#fff' },
+  typeOption: { flexDirection: 'row', alignItems: 'center', gap: SPACING[3], borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACING[3] },
+  typeLabel: { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.base },
+  typeDesc:  { fontFamily: FONTS.body, fontSize: FONT_SIZE.xs, marginTop: 2 },
+  subLabel:  { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs, marginBottom: 4 },
+  row:       { flexDirection: 'row', alignItems: 'flex-end', gap: SPACING[3] },
+  smallInput: { borderWidth: 1, borderRadius: RADIUS.lg, paddingHorizontal: SPACING[3], paddingVertical: SPACING[2], fontFamily: FONTS.mono, fontSize: FONT_SIZE.base },
+  recurRow:  { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING[2] },
+  recurChip: { borderWidth: 1, borderRadius: RADIUS.full, paddingHorizontal: SPACING[3], paddingVertical: SPACING[1] },
+  recurText: { fontFamily: FONTS.body, fontSize: FONT_SIZE.sm },
+  dateTimeGroup: {
+    flexDirection: 'row',
+    alignItems:    'center',
+    gap:           SPACING[2],
+  },
+  dateTimeChip: {
+    flexDirection:     'row',
+    alignItems:        'center',
+    gap:               SPACING[2],
+    borderWidth:       1,
+    borderRadius:      RADIUS.lg,
+    paddingHorizontal: SPACING[3],
+    paddingVertical:   SPACING[2.5],
+  },
+  clearBtn: {
+    width:          40,
+    height:         40,
+    borderRadius:   RADIUS.lg,
+    borderWidth:    1,
+    alignItems:     'center',
+    justifyContent: 'center',
+  },
+  dateText: { flex: 1, fontFamily: FONTS.body, fontSize: FONT_SIZE.sm },
+  actions:   { flexDirection: 'row', gap: SPACING[2] },
+  btnDelete: {
+    borderWidth:       1,
+    borderRadius:      RADIUS.xl,
+    paddingVertical:   SPACING[3],
+    paddingHorizontal: SPACING[4],
+    alignItems:        'center',
+    justifyContent:    'center',
+  },
+  btnCancel: { flex: 1, borderWidth: 1, borderRadius: RADIUS.xl, paddingVertical: SPACING[3], alignItems: 'center', justifyContent: 'center' },
+  btnSave:   { flex: 2, borderRadius: RADIUS.xl, paddingVertical: SPACING[3], alignItems: 'center', justifyContent: 'center' },
+  btnText:   { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.base },
+});
+
+export default HabitFormSheet;

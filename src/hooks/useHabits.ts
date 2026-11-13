@@ -1,0 +1,286 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Q } from '@nozbe/watermelondb';
+import { database, collections } from '../db';
+import { useUserStore } from '../store/useUserStore';
+import { useHabitStore } from '../store/useHabitStore';
+import type Habit from '../db/models/Habit';
+import type HabitLog from '../db/models/HabitLog';
+import type { HabitType } from '../db/models/Habit';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+export interface CreateHabitParams {
+  name:            string;
+  icon?:           string;
+  colorHex?:       string;
+  type:            HabitType;
+  targetValue?:    number;
+  unitLabel?:      string;
+  recurrenceRule?: string;
+  xpReward?:       number;
+}
+
+export interface LogResult {
+  xpGained:    number;
+  coinsGained: number;
+  didComplete: boolean;  // true if this log push crossed the completion threshold
+  newStreak:   number;
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function todayString(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Returns YYYY-MM-DD strings for the last `n` days (today = index 0). */
+function lastNDays(n: number): string[] {
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }).reverse();
+}
+
+// ─── Hook ─────────────────────────────────────────────────────────────────────
+interface UseHabitsReturn {
+  habits:           Habit[];
+  loading:          boolean;
+  todayLogs:        Record<string, HabitLog>;  // habitId → today's log
+  historyDots:      Record<string, boolean[]>; // habitId → last-30-days boolean array
+
+  createHabit:      (params: CreateHabitParams) => Promise<Habit>;
+  updateHabit:      (id: string, params: Partial<CreateHabitParams>) => Promise<void>;
+  archiveHabit:     (id: string) => Promise<void>;
+  deleteHabit:      (id: string) => Promise<void>;
+
+  /** Core log action — call for boolean, numeric, and timer completions. */
+  logHabit:         (habitId: string, value: number) => Promise<LogResult>;
+  /** Convenience: boolean tap — toggles between 0 and targetValue. */
+  toggleHabit:      (habitId: string) => Promise<LogResult | null>;
+}
+
+export function useHabits(): UseHabitsReturn {
+  const [habits,      setHabits]      = useState<Habit[]>([]);
+  const [loading,     setLoading]     = useState(true);
+  const [todayLogs,   setTodayLogs]   = useState<Record<string, HabitLog>>({});
+  const [historyDots, setHistoryDots] = useState<Record<string, boolean[]>>({});
+
+  const grantXP       = useUserStore((s) => s.grantXP);
+  const hydrateTodayValues = useHabitStore((s) => s.hydrateTodayValues);
+  const markCompleted      = useHabitStore((s) => s.markCompleted);
+  const unmarkCompleted    = useHabitStore((s) => s.unmarkCompleted);
+
+  const today = todayString();
+
+  // ── Reactive habits query ──────────────────────────────────────────────────
+  useEffect(() => {
+    const sub = collections.habits
+      .query(Q.where('is_archived', false), Q.sortBy('sort_order', Q.asc))
+      .observe()
+      .subscribe(async (results) => {
+        setHabits(results);
+        setLoading(false);
+        await refreshLogsAndHistory(results);
+      });
+    return () => sub.unsubscribe();
+  }, []);
+
+  // ── Load today's logs + 30-day history ────────────────────────────────────
+  const refreshLogsAndHistory = useCallback(async (habitList: Habit[]) => {
+    if (habitList.length === 0) return;
+
+    const days   = lastNDays(30);
+    const minDay = days[0];
+    const ids    = habitList.map((h) => h.id);
+
+    // Fetch all logs for the last 30 days across all habits in one query
+    const allLogs = await collections.habitLogs
+      .query(
+        Q.where('habit_id', Q.oneOf(ids)),
+        Q.where('log_date', Q.gte(minDay)),
+      )
+      .fetch();
+
+    // Build lookup maps
+    const todayMap:   Record<string, HabitLog>    = {};
+    const historyMap: Record<string, Map<string, boolean>> = {};
+
+    for (const log of allLogs) {
+      if (!historyMap[log.habitId]) historyMap[log.habitId] = new Map();
+      historyMap[log.habitId].set(log.logDate, log.isComplete);
+      if (log.logDate === today) todayMap[log.habitId] = log;
+    }
+
+    // Convert history maps to boolean arrays in chronological order
+    const dotsMap: Record<string, boolean[]> = {};
+    const valuesMap: Record<string, number>  = {};
+
+    for (const habit of habitList) {
+      dotsMap[habit.id]   = days.map((d) => historyMap[habit.id]?.get(d) ?? false);
+      valuesMap[habit.id] = todayMap[habit.id]?.value ?? 0;
+    }
+
+    setTodayLogs(todayMap);
+    setHistoryDots(dotsMap);
+    hydrateTodayValues(valuesMap);
+
+    // Sync completed flags into habit store
+    for (const habit of habitList) {
+      if (todayMap[habit.id]?.isComplete) {
+        markCompleted(habit.id);
+      } else {
+        unmarkCompleted(habit.id);
+      }
+    }
+  }, [today, hydrateTodayValues, markCompleted, unmarkCompleted]);
+
+  // ── CRUD ───────────────────────────────────────────────────────────────────
+  const createHabit = useCallback(async (params: CreateHabitParams): Promise<Habit> => {
+    const maxOrder = habits.reduce((m, h) => Math.max(m, h.sortOrder), -1);
+    return database.write(async () => {
+      return collections.habits.create((h) => {
+        h.name            = params.name;
+        h.icon            = params.icon ?? '⭐';
+        h.colorHex        = params.colorHex ?? '#7C83FD';
+        h.type            = params.type;
+        h.targetValue     = params.targetValue ?? 1;
+        h.unitLabel       = params.unitLabel ?? '';
+        h.recurrenceRule  = params.recurrenceRule ?? 'FREQ=DAILY';
+        h.xpReward        = params.xpReward ?? 15;
+        h.sortOrder       = maxOrder + 1;
+        h.currentStreak   = 0;
+        h.longestStreak   = 0;
+        h.isArchived      = false;
+      });
+    });
+  }, [habits]);
+
+  const updateHabit = useCallback(async (id: string, params: Partial<CreateHabitParams>) => {
+    await database.write(async () => {
+      const habit = await collections.habits.find(id);
+      await habit.update((h) => {
+        if (params.name            !== undefined) h.name           = params.name;
+        if (params.icon            !== undefined) h.icon           = params.icon;
+        if (params.colorHex        !== undefined) h.colorHex       = params.colorHex;
+        if (params.targetValue     !== undefined) h.targetValue    = params.targetValue;
+        if (params.unitLabel       !== undefined) h.unitLabel      = params.unitLabel;
+        if (params.recurrenceRule  !== undefined) h.recurrenceRule = params.recurrenceRule;
+        if (params.xpReward        !== undefined) h.xpReward       = params.xpReward;
+      });
+    });
+  }, []);
+
+  const archiveHabit = useCallback(async (id: string) => {
+    await database.write(async () => {
+      const habit = await collections.habits.find(id);
+      await habit.update((h) => { h.isArchived = true; });
+    });
+  }, []);
+
+  const deleteHabit = useCallback(async (id: string) => {
+    await database.write(async () => {
+      const logs = await collections.habitLogs
+        .query(Q.where('habit_id', id))
+        .fetch();
+      for (const log of logs) await log.destroyPermanently();
+      const habit = await collections.habits.find(id);
+      await habit.destroyPermanently();
+    });
+  }, []);
+
+  // ── Core log action ────────────────────────────────────────────────────────
+  /**
+   * logHabit(habitId, value)
+   *
+   * Upserts a HabitLog for today, then:
+   *   1. If value >= targetValue and not previously complete → award XP
+   *   2. Recalculate streaks on the parent Habit model
+   *   3. Refresh the store value cache
+   *
+   * All DB writes are in a single transaction.
+   */
+  const logHabit = useCallback(async (habitId: string, value: number): Promise<LogResult> => {
+    const habit        = await collections.habits.find(habitId);
+    const prevLog      = todayLogs[habitId];
+    const wasComplete  = prevLog?.isComplete ?? false;
+    const isNowComplete = value >= habit.targetValue;
+    const didComplete   = isNowComplete && !wasComplete;
+
+    await database.write(async () => {
+      if (prevLog) {
+        // Update existing log
+        await prevLog.update((l) => {
+          l.value      = value;
+          l.isComplete = isNowComplete;
+        });
+      } else {
+        // Create new log
+        await collections.habitLogs.create((l) => {
+          l.habitId    = habitId;
+          l.logDate    = today;
+          l.value      = value;
+          l.isComplete = isNowComplete;
+        });
+      }
+
+      // Recalculate streaks from completed log dates
+      const completedLogs = await collections.habitLogs
+        .query(
+          Q.where('habit_id', habitId),
+          Q.where('is_complete', true),
+          Q.sortBy('log_date', Q.asc),
+        )
+        .fetch();
+      const completedDates = completedLogs.map((l) => l.logDate);
+      await habit.recalculateStreaks(completedDates);
+    });
+
+    // Award XP only on the crossing moment (not on every numeric increment)
+    let xpGained = 0;
+    let coinsGained = 0;
+
+    if (didComplete) {
+      const result = await grantXP({
+        xpAmount:    habit.xpReward,
+        sourceType:  'habit',
+        sourceId:    habitId,
+        description: `Completed: ${habit.name}`,
+      });
+      xpGained    = habit.xpReward;
+      coinsGained = result.coinsAwarded;
+      markCompleted(habitId);
+    } else if (wasComplete && !isNowComplete) {
+      // User decreased a numeric habit below threshold — un-complete
+      unmarkCompleted(habitId);
+    }
+
+    // Refresh local state
+    await refreshLogsAndHistory(habits);
+
+    // Update store value cache immediately for responsive UI
+    useHabitStore.getState().setTodayValue(habitId, value);
+
+    return {
+      xpGained,
+      coinsGained,
+      didComplete,
+      newStreak: (await collections.habits.find(habitId)).currentStreak,
+    };
+  }, [habits, todayLogs, today, grantXP, markCompleted, unmarkCompleted, refreshLogsAndHistory]);
+
+  // ── Boolean toggle ─────────────────────────────────────────────────────────
+  const toggleHabit = useCallback(async (habitId: string): Promise<LogResult | null> => {
+    const habit    = await collections.habits.find(habitId);
+    if (habit.type !== 'boolean') return null;
+
+    const prevLog   = todayLogs[habitId];
+    const newValue  = prevLog?.isComplete ? 0 : habit.targetValue;
+    return logHabit(habitId, newValue);
+  }, [todayLogs, logHabit]);
+
+  return {
+    habits, loading, todayLogs, historyDots,
+    createHabit, updateHabit, archiveHabit, deleteHabit,
+    logHabit, toggleHabit,
+  };
+}
