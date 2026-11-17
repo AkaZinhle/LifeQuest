@@ -12,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
 import { XPParticles, XPLabel } from '../particles';
+import { SwipeToDelete } from '../ui';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS,
   SHADOW, DURATION,
@@ -176,86 +177,90 @@ export function TodoItem({
       />
 
       {/* Main row */}
-      <Pressable
-        onPress={() => onPress(todo)}
-        onLongPress={() => onDelete(todo.id)}
+      <SwipeToDelete
+        confirmTitle={`Delete "${todo.title}"?`}
+        confirmMessage="Are you sure you want to delete this quest? This action cannot be undone."
+        onDelete={() => onDelete(todo.id)}
+        radius={RADIUS.lg}
       >
-        <Animated.View
-          style={[
-            styles.row,
-            {
-              backgroundColor: t.bgCard,
-              borderColor:     isOverdue ? t.accentRed : t.bgPanelBorder,
-              borderLeftColor: accentColor,
-              borderLeftWidth: 3,
-            },
-            SHADOW.sm,
-            rowStyle,
-          ]}
-        >
-          {/* Checkbox */}
-          <View ref={checkboxRef}>
-            <AnimatedCheckbox
-              checked={todo.isCompleted}
-              color={accentColor}
-              onPress={handleComplete}
-            />
-          </View>
+        <Pressable onPress={() => onPress(todo)}>
+          <Animated.View
+            style={[
+              styles.row,
+              {
+                backgroundColor: t.bgCard,
+                borderColor:     isOverdue ? t.accentRed : t.bgPanelBorder,
+                borderLeftColor: accentColor,
+                borderLeftWidth: 3,
+              },
+              SHADOW.sm,
+              rowStyle,
+            ]}
+          >
+            {/* Checkbox */}
+            <View ref={checkboxRef}>
+              <AnimatedCheckbox
+                checked={todo.isCompleted}
+                color={accentColor}
+                onPress={handleComplete}
+              />
+            </View>
 
-          {/* Content */}
-          <View style={styles.content}>
-            <View style={styles.titleRow}>
-              <Text
-                style={[
-                  styles.title,
-                  {
-                    color:           todo.isCompleted ? t.textMuted : t.textPrimary,
-                    textDecorationLine: todo.isCompleted ? 'line-through' : 'none',
-                  },
-                ]}
-                numberOfLines={2}
-              >
-                {todo.title}
-              </Text>
-
-              {/* Priority flag */}
-              {todo.priority !== 'none' && (
-                <View
+            {/* Content */}
+            <View style={styles.content}>
+              <View style={styles.titleRow}>
+                <Text
                   style={[
-                    styles.priorityBadge,
-                    { backgroundColor: `${PRIORITY_COLOR[todo.priority]}22`, borderColor: PRIORITY_COLOR[todo.priority] },
+                    styles.title,
+                    {
+                      color:           todo.isCompleted ? t.textMuted : t.textPrimary,
+                      textDecorationLine: todo.isCompleted ? 'line-through' : 'none',
+                    },
                   ]}
+                  numberOfLines={2}
                 >
-                  <Text style={[styles.priorityText, { color: PRIORITY_COLOR[todo.priority] }]}>
-                    {PRIORITY_LABEL[todo.priority]}
-                  </Text>
-                </View>
-              )}
-            </View>
-
-            {/* Meta row: due date, subtask count */}
-            <View style={styles.meta}>
-              {todo.dueDate && (
-                <Text style={[styles.metaText, { color: isOverdue ? t.accentRed : t.textMuted }]}>
-                  {isOverdue ? '⚠ ' : ''}
-                  {formatDate(todo.dueDate)}
+                  {todo.title}
                 </Text>
-              )}
-              {subtasks.length > 0 && (
-                <TouchableOpacity onPress={() => onToggleExpand(todo.id)}>
-                  <Text style={[styles.metaText, { color: t.interactive }]}>
-                    {subtasks.filter((s) => s.isCompleted).length}/{subtasks.length} subtasks{' '}
-                    {isExpanded ? '▲' : '▼'}
+
+                {/* Priority flag */}
+                {todo.priority !== 'none' && (
+                  <View
+                    style={[
+                      styles.priorityBadge,
+                      { backgroundColor: `${PRIORITY_COLOR[todo.priority]}22`, borderColor: PRIORITY_COLOR[todo.priority] },
+                    ]}
+                  >
+                    <Text style={[styles.priorityText, { color: PRIORITY_COLOR[todo.priority] }]}>
+                      {PRIORITY_LABEL[todo.priority]}
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              {/* Meta row: due date, subtask count */}
+              <View style={styles.meta}>
+                {todo.dueDate && (
+                  <Text style={[styles.metaText, { color: isOverdue ? t.accentRed : t.textMuted }]}>
+                    {isOverdue ? '⚠ ' : ''}
+                    {formatDate(todo.dueDate)}
                   </Text>
-                </TouchableOpacity>
-              )}
-              {todo.isRecurring && (
-                <Text style={[styles.metaText, { color: t.accentGold }]}>↻</Text>
-              )}
+                )}
+                {subtasks.length > 0 && (
+                  <TouchableOpacity onPress={() => onToggleExpand(todo.id)}>
+                    <Text style={[styles.metaText, { color: t.interactive }]}>
+                      {subtasks.filter((s) => s.isCompleted).length}/{subtasks.length} subtasks{' '}
+                      {isExpanded ? '▲' : '▼'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                {todo.isRecurring && (
+                  <Text style={[styles.metaText, { color: t.accentGold }]}>↻</Text>
+                )}
+              </View>
             </View>
-          </View>
-        </Animated.View>
-      </Pressable>
+          </Animated.View>
+        </Pressable>
+      </SwipeToDelete>
 
       {/* Floating XP label */}
       {showXpLabel && (
@@ -274,27 +279,33 @@ export function TodoItem({
           style={styles.subtasksWrap}
         >
           {subtasks.map((sub) => (
-            <View
+            <SwipeToDelete
               key={sub.id}
-              style={[styles.subtaskRow, { borderColor: t.bgPanelBorder }]}
+              confirmTitle={`Delete "${sub.title}"?`}
+              confirmMessage="Are you sure you want to delete this subtask?"
+              onDelete={() => onDelete(sub.id)}
+              radius={RADIUS.md}
+              style={{ marginBottom: SPACING[1] }}
             >
-              <AnimatedCheckbox
-                checked={sub.isCompleted}
-                color={accentColor}
-                onPress={() => sub.isCompleted ? onUncomplete(sub.id) : onComplete(sub.id)}
-              />
-              <Text
-                style={[
-                  styles.subtaskText,
-                  {
-                    color:              sub.isCompleted ? t.textMuted : t.textSecondary,
-                    textDecorationLine: sub.isCompleted ? 'line-through' : 'none',
-                  },
-                ]}
-              >
-                {sub.title}
-              </Text>
-            </View>
+              <View style={[styles.subtaskRow, { borderColor: t.bgPanelBorder }]}>
+                <AnimatedCheckbox
+                  checked={sub.isCompleted}
+                  color={accentColor}
+                  onPress={() => sub.isCompleted ? onUncomplete(sub.id) : onComplete(sub.id)}
+                />
+                <Text
+                  style={[
+                    styles.subtaskText,
+                    {
+                      color:              sub.isCompleted ? t.textMuted : t.textSecondary,
+                      textDecorationLine: sub.isCompleted ? 'line-through' : 'none',
+                    },
+                  ]}
+                >
+                  {sub.title}
+                </Text>
+              </View>
+            </SwipeToDelete>
           ))}
 
           {/* Add subtask inline */}

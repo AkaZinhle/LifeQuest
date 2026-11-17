@@ -10,6 +10,7 @@ import Animated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../store/useThemeStore';
 import { useUserStore } from '../../store/useUserStore';
+import { SwipeToDelete } from '../ui';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS, SHADOW, DURATION,
 } from '../../constants/theme';
@@ -19,7 +20,8 @@ import type ShopItem from '../../db/models/ShopItem';
 interface ShopItemCardProps {
   item:         ShopItem;
   onPurchase:   (item: ShopItem) => Promise<{ success: boolean; errorMessage?: string }>;
-  onLongPress:  (item: ShopItem) => void;
+  onEdit:       (item: ShopItem) => void;
+  onDelete:     (id: string) => void;
   purchaseCount: number;   // How many times bought — shown as a subtle badge
 }
 
@@ -27,7 +29,8 @@ interface ShopItemCardProps {
 export function ShopItemCard({
   item,
   onPurchase,
-  onLongPress,
+  onEdit,
+  onDelete,
   purchaseCount,
 }: ShopItemCardProps) {
   const t          = useTheme();
@@ -96,27 +99,32 @@ export function ShopItemCard({
       entering={FadeIn.duration(200)}
       style={[styles.wrapper, cardStyle]}
     >
-      <TouchableOpacity
-        onPressIn={pressIn}
-        onPressOut={pressOut}
-        onPress={handlePurchase}
-        onLongPress={() => onLongPress(item)}
-        activeOpacity={1}
-        disabled={isPurchasing}
+      <SwipeToDelete
+        confirmTitle={`Delete "${item.name}"?`}
+        confirmMessage="Are you sure you want to delete this custom reward? This action cannot be undone."
+        onDelete={() => onDelete(item.id)}
+        radius={RADIUS.xl}
       >
-        <View
-          style={[
-            styles.card,
-            {
-              backgroundColor: t.bgCard,
-              borderColor:     justBought ? t.accentGreen
-                             : canAfford  ? t.bgPanelBorder
-                             : `${t.bgPanelBorder}60`,
-              opacity:         canAfford ? 1 : 0.65,
-            },
-            justBought && SHADOW.gold,
-          ]}
+        <TouchableOpacity
+          onPressIn={pressIn}
+          onPressOut={pressOut}
+          onPress={handlePurchase}
+          activeOpacity={1}
+          disabled={isPurchasing}
         >
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: t.bgCard,
+                borderColor:     justBought ? t.accentGreen
+                               : canAfford  ? t.bgPanelBorder
+                               : `${t.bgPanelBorder}60`,
+                opacity:         canAfford ? 1 : 0.65,
+              },
+              justBought && SHADOW.gold,
+            ]}
+          >
           {/* Shimmer sweep on purchase */}
           <Animated.View style={[styles.shimmer, shimmerStyle]}>
             <LinearGradient
@@ -186,6 +194,7 @@ export function ShopItemCard({
           <Text style={[styles.errorText, { color: t.accentRed }]}>{errorMsg}</Text>
         ) : null}
       </TouchableOpacity>
+      </SwipeToDelete>
     </Animated.View>
   );
 }

@@ -27,6 +27,11 @@ interface UseShopReturn {
   loading:          boolean;
   purchasesLoading: boolean;
 
+  maxSlots:         number;
+  availableSlots:   number;
+  nextSlotAtLevel:  number;
+  canAddReward:     boolean;
+
   createItem:   (params: CreateItemParams) => Promise<ShopItem>;
   updateItem:   (id: string, params: Partial<CreateItemParams>) => Promise<void>;
   archiveItem:  (id: string) => Promise<void>;
@@ -45,7 +50,14 @@ export function useShop(): UseShopReturn {
   const [purchasesLoading, setPurchasesLoading] = useState(true);
 
   const coins      = useUserStore((s) => s.coins);
+  const userLevel  = useUserStore((s) => s.level);
   const spendCoins = useUserStore((s) => s.spendCoins);
+
+  // ── Slot limits: starts with 3 slots, unlocks +1 slot every 10 levels ──────
+  const maxSlots        = 3 + Math.floor(userLevel / 10);
+  const availableSlots  = Math.max(0, maxSlots - items.length);
+  const nextSlotAtLevel = (Math.floor(userLevel / 10) + 1) * 10;
+  const canAddReward    = items.length < maxSlots;
 
   // ── Reactive queries ───────────────────────────────────────────────────────
   useEffect(() => {
@@ -160,6 +172,7 @@ export function useShop(): UseShopReturn {
 
   return {
     items, purchases, loading, purchasesLoading,
+    maxSlots, availableSlots, nextSlotAtLevel, canAddReward,
     createItem, updateItem, archiveItem, deleteItem,
     purchaseItem,
     totalSpent, recentPurchases,

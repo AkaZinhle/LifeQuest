@@ -81,9 +81,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ],
 
   extra: {
-    eas: {
-      projectId: 'your-eas-project-id-here',
-    },
+    ...config.extra,
   },
 
   // Environment variables exposed to the JS bundle

@@ -21,6 +21,7 @@ import { formatMinutes, formatDuration, currentMinutes, snapMinutes } from '../.
 import type DayPlanEvent from '../../db/models/DayPlanEvent';
 import type Todo from '../../db/models/Todo';
 import type TodoList from '../../db/models/TodoList';
+import type Habit from '../../db/models/Habit';
 import type { CreateEventParams } from '../../hooks/useDayPlan';
 
 // ─── Presets ──────────────────────────────────────────────────────────────────
@@ -83,7 +84,7 @@ function EventFormSheet({
   const t         = useTheme();
   const isEditing = !!event;
 
-  const [tab,            setTab]            = useState<'custom' | 'quest'>('custom');
+  const [tab,            setTab]            = useState<'custom' | 'quest' | 'habit'>('custom');
   const [title,          setTitle]          = useState('');
   const [icon,           setIcon]           = useState(EVENT_ICONS[0]);
   const [color,          setColor]          = useState(EVENT_COLORS[0]);
@@ -93,27 +94,30 @@ function EventFormSheet({
   const [todoId,         setTodoId]         = useState('');
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [quests,         setQuests]         = useState<QuestOption[]>([]);
-  const [loadingQuests,  setLoadingQuests]  = useState(false);
+  const [habitsList,     setHabitsList]     = useState<Habit[]>([]);
+  const [loadingItems,   setLoadingItems]   = useState(false);
 
-  // Fetch active uncompleted todos for the Quest Picker tab
+  // Fetch active uncompleted todos and habits for the Picker tabs
   useEffect(() => {
     if (!visible) return;
-    async function loadQuests() {
-      setLoadingQuests(true);
+    async function loadData() {
+      setLoadingItems(true);
       try {
-        const [allTodos, allLists] = await Promise.all([
+        const [allTodos, allLists, allHabits] = await Promise.all([
           collections.todos.query(Q.where('is_completed', false)).fetch(),
           collections.todoLists.query(Q.where('is_archived', false)).fetch(),
+          collections.habits.query(Q.where('is_archived', false)).fetch(),
         ]);
         const listMap = new Map(allLists.map((l) => [l.id, l]));
         setQuests(allTodos.map((td) => ({ todo: td, list: listMap.get(td.listId) })));
+        setHabitsList(allHabits);
       } catch (err) {
-        console.warn('Failed to load quests for day plan:', err);
+        console.warn('Failed to load items for day plan:', err);
       } finally {
-        setLoadingQuests(false);
+        setLoadingItems(false);
       }
     }
-    loadQuests();
+    loadData();
   }, [visible]);
 
   useEffect(() => {
@@ -125,7 +129,7 @@ function EventFormSheet({
       setCustomDurStr(String(event.durationMinutes));
       setStartTime(event.startTime);
       setTodoId(event.todoId || '');
-      setTab(event.todoId ? 'quest' : 'custom');
+      setTab(event.todoId?.startsWith('habit:') ? 'habit' : event.todoId ? 'quest' : 'custom');
     } else {
       const nowMin = currentMinutes();
       const roundedStart = Math.min(1380, Math.ceil(nowMin / 30) * 30);
@@ -145,6 +149,18 @@ function EventFormSheet({
     setTodoId(q.todo.id);
     if (q.list?.colorHex) setColor(q.list.colorHex);
     setIcon('⚔️');
+  };
+
+  const handleSelectHabit = (h: Habit) => {
+    setTitle(h.name);
+    setTodoId(`habit:${h.id}`);
+    setColor(h.colorHex);
+    setIcon(h.icon || '🔥');
+    if (h.type === 'timer' && h.targetValue > 0) {
+      const mins = Math.max(5, Math.round(h.targetValue / 60));
+      setDuration(mins);
+      setCustomDurStr(String(mins));
+    }
   };
 
   const handleSave = () => {
@@ -187,7 +203,7 @@ function EventFormSheet({
                 </Text>
                 <GoldDivider margin={SPACING[2]} />
 
-                {/* Mode Selector (New Block vs Choose Quest) */}
+                {/* Mode Selector (New Block vs Choose Quest vs Choose Habit) */}
                 {!isEditing && (
                   <View style={styles.tabRow}>
                     <TouchableOpacity
@@ -199,7 +215,7 @@ function EventFormSheet({
                       ]}
                     >
                       <Text style={[styles.tabBtnText, { color: tab === 'custom' ? color : t.textMuted }]}>
-                        ✏️ Custom Task
+                        ✏️ Custom
                       </Text>
                     </TouchableOpacity>
 
@@ -212,7 +228,20 @@ function EventFormSheet({
                       ]}
                     >
                       <Text style={[styles.tabBtnText, { color: tab === 'quest' ? t.accentGold : t.textMuted }]}>
-                        ⚔️ Choose Quest ({quests.length})
+                        ⚔️ Quest ({quests.length})
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      onPress={() => setTab('habit')}
+                      style={[
+                        styles.tabBtn,
+                        tab === 'habit' && { backgroundColor: `${t.accentGreen}22`, borderColor: t.accentGreen },
+                        tab !== 'habit' && { borderColor: t.bgPanelBorder },
+                      ]}
+                    >
+                      <Text style={[styles.tabBtnText, { color: tab === 'habit' ? t.accentGreen : t.textMuted }]}>
+                        🔥 Habit ({habitsList.length})
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -222,7 +251,7 @@ function EventFormSheet({
                 {!isEditing && tab === 'quest' && (
                   <View style={styles.questPickerSection}>
                     <Text style={[styles.fieldLabel, { color: t.textMuted }]}>Select Quest</Text>
-                    {loadingQuests ? (
+                    {loadingItems ? (
                       <Text style={[styles.mutedNote, { color: t.textMuted }]}>Loading active quests…</Text>
                     ) : quests.length === 0 ? (
                       <View style={[styles.emptyQuestBox, { borderColor: t.bgPanelBorder }]}>
@@ -270,6 +299,64 @@ function EventFormSheet({
                               </View>
                               {isSelected && (
                                 <Text style={{ color: qColor, fontFamily: FONTS.bodyBold, fontSize: 16 }}>✓</Text>
+                              )}
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </ScrollView>
+                    )}
+                  </View>
+                )}
+
+                {/* Habit Picker List */}
+                {!isEditing && tab === 'habit' && (
+                  <View style={styles.questPickerSection}>
+                    <Text style={[styles.fieldLabel, { color: t.textMuted }]}>Select Habit</Text>
+                    {loadingItems ? (
+                      <Text style={[styles.mutedNote, { color: t.textMuted }]}>Loading habits…</Text>
+                    ) : habitsList.length === 0 ? (
+                      <View style={[styles.emptyQuestBox, { borderColor: t.bgPanelBorder }]}>
+                        <Text style={[styles.mutedNote, { color: t.textMuted }]}>
+                          No habits found. Create one under Habits.
+                        </Text>
+                      </View>
+                    ) : (
+                      <ScrollView
+                        style={styles.questListScroll}
+                        nestedScrollEnabled
+                        showsVerticalScrollIndicator={true}
+                      >
+                        {habitsList.map((h) => {
+                          const isSelected = todoId === `habit:${h.id}`;
+                          return (
+                            <TouchableOpacity
+                              key={h.id}
+                              onPress={() => handleSelectHabit(h)}
+                              style={[
+                                styles.questItemRow,
+                                {
+                                  borderColor: isSelected ? h.colorHex : t.bgPanelBorder,
+                                  backgroundColor: isSelected ? `${h.colorHex}18` : t.bgCard,
+                                },
+                              ]}
+                            >
+                              <Text style={{ fontSize: 16 }}>{h.icon || '🔥'}</Text>
+                              <View style={{ flex: 1, gap: 2 }}>
+                                <Text
+                                  style={[
+                                    styles.questItemTitle,
+                                    { color: isSelected ? h.colorHex : t.textPrimary },
+                                  ]}
+                                  numberOfLines={1}
+                                >
+                                  {h.name}
+                                </Text>
+                                <Text style={[styles.questListTag, { color: t.textMuted }]}>
+                                  {h.targetLabel}
+                                </Text>
+                              </View>
+                              {isSelected && (
+                                <Text style={{ color: h.colorHex, fontFamily: FONTS.bodyBold, fontSize: 16 }}>✓</Text>
                               )}
                             </TouchableOpacity>
                           );

@@ -1,9 +1,12 @@
 import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { database, collections } from '../db';
 import type UserProfile from '../db/models/UserProfile';
 import type { SubscriptionTier, LandingPage } from '../db/models/UserProfile';
 import type { XpSourceType } from '../db/models/XpTransaction';
+
+const PROFILE_PHOTO_KEY = '@lifequest_profile_photo';
 
 // ─── XP Level Table ────────────────────────────────────────────────────────────
 // XP required to reach each level. Index = level number.
@@ -26,6 +29,7 @@ export interface UserState {
   // Profile fields (mirrors UserProfile model for fast synchronous reads)
   profileId:           string | null;
   displayName:         string;
+  profilePhotoUri:     string | null;
   xpTotal:             number;
   xpCurrentLevel:      number;
   level:               number;
@@ -41,6 +45,7 @@ export interface UserState {
 
   // Actions
   loadProfile:         () => Promise<void>;
+  setProfilePhoto:     (uri: string | null) => Promise<void>;
   grantXP:             (params: GrantXPParams) => Promise<LevelUpResult>;
   spendCoins:          (amount: number, itemName: string) => Promise<boolean>;
   updateProfile:       (fields: Partial<ProfileUpdateFields>) => Promise<void>;
@@ -73,6 +78,7 @@ export const useUserStore = create<UserState>()(
     // Initial state (populated by loadProfile)
     profileId:        null,
     displayName:      '',
+    profilePhotoUri:  null,
     xpTotal:          0,
     xpCurrentLevel:   0,
     level:            1,
@@ -87,7 +93,10 @@ export const useUserStore = create<UserState>()(
     // ── loadProfile ─────────────────────────────────────────────────────────
     // Call once at app startup. Creates the singleton profile row if absent.
     loadProfile: async () => {
-      const profiles = await collections.userProfile.query().fetch();
+      const [profiles, savedPhoto] = await Promise.all([
+        collections.userProfile.query().fetch(),
+        AsyncStorage.getItem(PROFILE_PHOTO_KEY).catch(() => null),
+      ]);
 
       let profile: UserProfile;
 
@@ -113,6 +122,7 @@ export const useUserStore = create<UserState>()(
       set({
         profileId:       profile.id,
         displayName:     profile.displayName,
+        profilePhotoUri: savedPhoto,
         xpTotal:         profile.xpTotal,
         xpCurrentLevel:  profile.xpCurrentLevel,
         level:           profile.level,
@@ -123,6 +133,16 @@ export const useUserStore = create<UserState>()(
         xpToNextLevel:   xpToNext,
         xpProgressRatio: safeRatio(profile.xpCurrentLevel, xpToNext),
       });
+    },
+
+    // ── setProfilePhoto ─────────────────────────────────────────────────────
+    setProfilePhoto: async (uri: string | null) => {
+      if (uri) {
+        await AsyncStorage.setItem(PROFILE_PHOTO_KEY, uri).catch(() => {});
+      } else {
+        await AsyncStorage.removeItem(PROFILE_PHOTO_KEY).catch(() => {});
+      }
+      set({ profilePhotoUri: uri });
     },
 
     // ── grantXP ─────────────────────────────────────────────────────────────

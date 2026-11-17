@@ -17,6 +17,11 @@ export interface CreateHabitParams {
   unitLabel?:      string;
   recurrenceRule?: string;
   xpReward?:       number;
+  dayPlan?: {
+    addToDay:        boolean;
+    startTime?:      number;
+    durationMinutes?: number;
+  };
 }
 
 export interface LogResult {
@@ -137,7 +142,7 @@ export function useHabits(): UseHabitsReturn {
   // ── CRUD ───────────────────────────────────────────────────────────────────
   const createHabit = useCallback(async (params: CreateHabitParams): Promise<Habit> => {
     const maxOrder = habits.reduce((m, h) => Math.max(m, h.sortOrder), -1);
-    return database.write(async () => {
+    const habit = await database.write(async () => {
       return collections.habits.create((h) => {
         h.name            = params.name;
         h.icon            = params.icon ?? '⭐';
@@ -153,6 +158,27 @@ export function useHabits(): UseHabitsReturn {
         h.isArchived      = false;
       });
     });
+
+    if (params.dayPlan?.addToDay) {
+      const planDate = todayString();
+      const startTime = params.dayPlan.startTime ?? -1;
+      const duration = params.dayPlan.durationMinutes ?? (params.type === 'timer' ? Math.max(5, Math.round((params.targetValue ?? 900) / 60)) : 30);
+
+      await database.write(async () => {
+        await collections.dayPlanEvents.create((e) => {
+          e.todoId          = `habit:${habit.id}`;
+          e.title           = habit.name;
+          e.icon            = habit.icon;
+          e.colorHex        = habit.colorHex;
+          e.eventDate       = planDate;
+          e.startTime       = startTime;
+          e.durationMinutes = duration;
+          e.isCompleted     = false;
+        });
+      });
+    }
+
+    return habit;
   }, [habits]);
 
   const updateHabit = useCallback(async (id: string, params: Partial<CreateHabitParams>) => {
@@ -167,6 +193,46 @@ export function useHabits(): UseHabitsReturn {
         if (params.recurrenceRule  !== undefined) h.recurrenceRule = params.recurrenceRule;
         if (params.xpReward        !== undefined) h.xpReward       = params.xpReward;
       });
+
+      if (params.dayPlan) {
+        const planDate = todayString();
+        const linked = await collections.dayPlanEvents
+          .query(
+            Q.where('todo_id', `habit:${id}`),
+            Q.where('event_date', planDate),
+          )
+          .fetch();
+
+        if (params.dayPlan.addToDay) {
+          const startTime = params.dayPlan.startTime ?? -1;
+          const duration = params.dayPlan.durationMinutes ?? (habit.type === 'timer' ? Math.max(5, Math.round(habit.targetValue / 60)) : 30);
+
+          if (linked.length > 0) {
+            await linked[0].update((e) => {
+              e.title           = params.name ?? habit.name;
+              e.icon            = params.icon ?? habit.icon;
+              e.colorHex        = params.colorHex ?? habit.colorHex;
+              e.startTime       = startTime;
+              e.durationMinutes = duration;
+            });
+          } else {
+            await collections.dayPlanEvents.create((e) => {
+              e.todoId          = `habit:${id}`;
+              e.title           = params.name ?? habit.name;
+              e.icon            = params.icon ?? habit.icon;
+              e.colorHex        = params.colorHex ?? habit.colorHex;
+              e.eventDate       = planDate;
+              e.startTime       = startTime;
+              e.durationMinutes = duration;
+              e.isCompleted     = false;
+            });
+          }
+        } else {
+          for (const ev of linked) {
+            await ev.destroyPermanently();
+          }
+        }
+      }
     });
   }, []);
 
@@ -183,6 +249,13 @@ export function useHabits(): UseHabitsReturn {
         .query(Q.where('habit_id', id))
         .fetch();
       for (const log of logs) await log.destroyPermanently();
+
+      // Also clean up any linked DayPlanEvents
+      const dayEvents = await collections.dayPlanEvents
+        .query(Q.where('todo_id', `habit:${id}`))
+        .fetch();
+      for (const ev of dayEvents) await ev.destroyPermanently();
+
       const habit = await collections.habits.find(id);
       await habit.destroyPermanently();
     });
@@ -233,6 +306,17 @@ export function useHabits(): UseHabitsReturn {
         .fetch();
       const completedDates = completedLogs.map((l) => l.logDate);
       await habit.recalculateStreaks(completedDates);
+
+      // Sync linked DayPlanEvents for today
+      const linkedDayEvents = await collections.dayPlanEvents
+        .query(
+          Q.where('todo_id', `habit:${habitId}`),
+          Q.where('event_date', today),
+        )
+        .fetch();
+      for (const ev of linkedDayEvents) {
+        await ev.update((e) => { e.isCompleted = isNowComplete; });
+      }
     });
 
     // Award XP only on the crossing moment (not on every numeric increment)

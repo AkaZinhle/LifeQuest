@@ -6,4 +6,7 @@ export { GoldDivider }   from './GoldDivider';
 export { XPBar }         from './XPBar';
 export { CoinBadge }     from './CoinBadge';
 export { AppShell }      from './AppShell';
+export { SwipeToDelete } from './SwipeToDelete';
 export type { NavItem }  from './AppShell';
+export type { SwipeToDeleteProps } from './SwipeToDelete';
+

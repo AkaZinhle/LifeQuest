@@ -11,7 +11,7 @@ import { useTheme } from '../../store/useThemeStore';
 import { useDiary, todayStr, dateLabel } from '../../hooks/useDiary';
 import { JournalCalendarNav } from './JournalCalendarNav';
 import { EntryEditor }        from './EntryEditor';
-import { GlassPanel, GoldDivider, DiamondIcon } from '../ui';
+import { GlassPanel, GoldDivider, DiamondIcon, SwipeToDelete } from '../ui';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS, SHADOW,
   LETTER_SPACING, BREAKPOINTS,
@@ -108,87 +108,105 @@ function NewFolderModal({
 
 // ─── Folder row ───────────────────────────────────────────────────────────────
 function FolderRow({
-  folder, isActive, onPress, onLongPress, entryCount,
+  folder, isActive, onPress, onDelete, entryCount,
 }: {
   folder:     DiaryFolder;
   isActive:   boolean;
   onPress:    () => void;
-  onLongPress: () => void;
+  onDelete:   (folder: DiaryFolder) => void;
   entryCount: number;
 }) {
   const t = useTheme();
   return (
-    <TouchableOpacity
-      onPress={onPress}
-      onLongPress={onLongPress}
-      style={[
-        styles.folderRow,
-        {
-          backgroundColor: isActive ? `${folder.colorHex}18` : 'transparent',
-          borderLeftColor: folder.colorHex,
-          borderLeftWidth: isActive ? 3 : 0,
-        },
-      ]}
+    <SwipeToDelete
+      enabled={!folder.isDailyJournal}
+      confirmTitle={`Delete "${folder.name}"?`}
+      confirmMessage="Are you sure you want to delete this folder and all of its notes? This action cannot be undone."
+      onDelete={() => onDelete(folder)}
+      radius={RADIUS.md}
+      style={{ marginVertical: 1 }}
     >
-      <Text style={{ fontSize: 16 }}>{folder.icon}</Text>
-      <View style={styles.folderInfo}>
-        <Text
-          style={[
-            styles.folderName,
-            {
-              color:      isActive ? folder.colorHex : t.textSecondary,
-              fontFamily: isActive ? FONTS.bodySemiBold : FONTS.body,
-            },
-          ]}
-          numberOfLines={1}
-        >
-          {folder.name}
-        </Text>
-        {folder.isDailyJournal && (
-          <Text style={[styles.journalBadge, { color: folder.colorHex }]}>journal</Text>
+      <TouchableOpacity
+        onPress={onPress}
+        style={[
+          styles.folderRow,
+          {
+            backgroundColor: isActive ? `${folder.colorHex}18` : 'transparent',
+            borderLeftColor: folder.colorHex,
+            borderLeftWidth: isActive ? 3 : 0,
+          },
+        ]}
+      >
+        <Text style={{ fontSize: 16 }}>{folder.icon}</Text>
+        <View style={styles.folderInfo}>
+          <Text
+            style={[
+              styles.folderName,
+              {
+                color:      isActive ? folder.colorHex : t.textSecondary,
+                fontFamily: isActive ? FONTS.bodySemiBold : FONTS.body,
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {folder.name}
+          </Text>
+          {folder.isDailyJournal && (
+            <Text style={[styles.journalBadge, { color: folder.colorHex }]}>journal</Text>
+          )}
+        </View>
+        {entryCount > 0 && (
+          <Text style={[styles.entryCount, { color: t.textMuted }]}>{entryCount}</Text>
         )}
-      </View>
-      {entryCount > 0 && (
-        <Text style={[styles.entryCount, { color: t.textMuted }]}>{entryCount}</Text>
-      )}
-    </TouchableOpacity>
+      </TouchableOpacity>
+    </SwipeToDelete>
   );
 }
 
 // ─── Entry list item ──────────────────────────────────────────────────────────
 function EntryItem({
-  entry, isActive, onPress,
+  entry, isActive, onPress, onDelete,
 }: {
   entry:    DiaryEntry;
   isActive: boolean;
   onPress:  () => void;
+  onDelete: (id: string) => void;
 }) {
   const t = useTheme();
   const preview = entry.bodyJson.replace(/[{}":\\]/g, '').slice(0, 80);
 
   return (
-    <TouchableOpacity
-      onPress={onPress}
-      style={[
-        styles.entryItem,
-        {
-          backgroundColor: isActive ? `${t.interactive}15` : t.bgCard,
-          borderColor:     isActive ? t.interactive : t.bgPanelBorder,
-        },
-      ]}
+    <SwipeToDelete
+      confirmTitle={entry.title ? `Delete "${entry.title}"?` : `Delete Entry (${formatShortDate(entry.entryDate)})?`}
+      confirmMessage="Are you sure you want to delete this journal entry? This action cannot be undone."
+      onDelete={() => onDelete(entry.id)}
+      radius={RADIUS.lg}
+      style={{ marginBottom: SPACING[2] }}
     >
-      <Text style={[styles.entryDate, { color: t.accentGold }]}>
-        {formatShortDate(entry.entryDate)}
-      </Text>
-      {entry.title ? (
-        <Text style={[styles.entryTitle, { color: t.textPrimary }]} numberOfLines={1}>
-          {entry.title}
+      <TouchableOpacity
+        onPress={onPress}
+        style={[
+          styles.entryItem,
+          {
+            backgroundColor: isActive ? `${t.interactive}15` : t.bgCard,
+            borderColor:     isActive ? t.interactive : t.bgPanelBorder,
+            marginBottom:    0,
+          },
+        ]}
+      >
+        <Text style={[styles.entryDate, { color: t.accentGold }]}>
+          {formatShortDate(entry.entryDate)}
         </Text>
-      ) : null}
-      <Text style={[styles.entryPreview, { color: t.textMuted }]} numberOfLines={2}>
-        {preview || 'Empty entry'}
-      </Text>
-    </TouchableOpacity>
+        {entry.title ? (
+          <Text style={[styles.entryTitle, { color: t.textPrimary }]} numberOfLines={1}>
+            {entry.title}
+          </Text>
+        ) : null}
+        <Text style={[styles.entryPreview, { color: t.textMuted }]} numberOfLines={2}>
+          {preview || 'Empty entry'}
+        </Text>
+      </TouchableOpacity>
+    </SwipeToDelete>
   );
 }
 
@@ -227,13 +245,14 @@ export function DiaryScreen() {
     await createFolder({ name, icon, colorHex: color });
   }, [createFolder]);
 
-  const handleFolderLongPress = useCallback((folder: DiaryFolder) => {
+  const handleDeleteFolder = useCallback(async (folder: DiaryFolder) => {
     if (folder.isDailyJournal) return;
-    Alert.alert(folder.name, '', [
-      { text: 'Delete', style: 'destructive', onPress: () => deleteFolder(folder.id) },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    await deleteFolder(folder.id);
   }, [deleteFolder]);
+
+  const handleDeleteEntry = useCallback(async (entryId: string) => {
+    await deleteEntry(entryId);
+  }, [deleteEntry]);
 
   const handleNewEntry = useCallback(async () => {
     if (!activeFolderId) return;
@@ -363,7 +382,7 @@ export function DiaryScreen() {
                       setShowEntries(true);
                     }
                   }}
-                  onLongPress={() => handleFolderLongPress(folder)}
+                  onDelete={handleDeleteFolder}
                   entryCount={folder.id === activeFolderId ? entries.length : 0}
                 />
               ))}
@@ -441,6 +460,7 @@ export function DiaryScreen() {
                       setShowFolders(false);
                     }
                   }}
+                  onDelete={handleDeleteEntry}
                 />
               )}
               contentContainerStyle={styles.entryListContent}

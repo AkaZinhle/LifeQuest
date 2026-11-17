@@ -6,8 +6,11 @@ import {
 } from 'react-native';
 import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { Q } from '@nozbe/watermelondb';
+import { collections } from '../../db';
 import { useTheme } from '../../store/useThemeStore';
 import { GlassPanel, GoldDivider } from '../ui';
+import { formatMinutes } from '../../utils/timelineLayout';
 import type Todo from '../../db/models/Todo';
 import type { TodoPriority } from '../../db/models/Todo';
 import type { UpdateTodoParams, CreateTodoParams } from '../../hooks/useTodos';
@@ -65,8 +68,11 @@ export function TodoDetailSheet({
   const [dueDate,         setDueDate]         = useState<Date | null>(null);
   const [reminderAt,      setReminderAt]      = useState<Date | null>(null);
   const [recurrenceRule,  setRecurrenceRule]  = useState('');
+  const [addToDayPlan,    setAddToDayPlan]    = useState(false);
+  const [dayPlanTime,     setDayPlanTime]     = useState<number>(-1); // -1 = Inbox
+  const [dayPlanDuration, setDayPlanDuration] = useState<number>(30);
   
-  type PickerMode = 'dueDate_date' | 'dueDate_time' | 'reminder_date' | 'reminder_time' | null;
+  type PickerMode = 'dueDate_date' | 'dueDate_time' | 'reminder_date' | 'reminder_time' | 'dayPlan_time' | null;
   const [activePicker,    setActivePicker]    = useState<PickerMode>(null);
 
   // Populate from existing todo when editing
@@ -78,6 +84,24 @@ export function TodoDetailSheet({
       setDueDate(todo.dueDate ?? null);
       setReminderAt(todo.reminderAt ?? null);
       setRecurrenceRule(todo.recurrenceRule ?? '');
+
+      collections.dayPlanEvents
+        .query(Q.where('todo_id', todo.id))
+        .fetch()
+        .then((events) => {
+          if (events.length > 0) {
+            setAddToDayPlan(true);
+            setDayPlanTime(events[0].startTime);
+            setDayPlanDuration(events[0].durationMinutes);
+          } else {
+            setAddToDayPlan(false);
+            setDayPlanTime(-1);
+            setDayPlanDuration(30);
+          }
+        })
+        .catch(() => {
+          setAddToDayPlan(false);
+        });
     } else {
       setTitle('');
       setNotes('');
@@ -85,11 +109,20 @@ export function TodoDetailSheet({
       setDueDate(null);
       setReminderAt(null);
       setRecurrenceRule('');
+      setAddToDayPlan(false);
+      setDayPlanTime(-1);
+      setDayPlanDuration(30);
     }
   }, [todo, visible]);
 
   const handleSave = () => {
     if (!title.trim()) return;
+
+    const dayPlanConfig = {
+      addToDay:        addToDayPlan,
+      startTime:       dayPlanTime,
+      durationMinutes: dayPlanDuration,
+    };
 
     if (isEditing) {
       onSave({
@@ -99,6 +132,7 @@ export function TodoDetailSheet({
         dueDate,
         reminderAt,
         recurrenceRule,
+        dayPlan:       dayPlanConfig,
       } as UpdateTodoParams);
     } else {
       onSave({
@@ -109,6 +143,7 @@ export function TodoDetailSheet({
         dueDate,
         reminderAt,
         recurrenceRule,
+        dayPlan:       dayPlanConfig,
       } as CreateTodoParams);
     }
     onClose();
@@ -330,6 +365,105 @@ export function TodoDetailSheet({
                   />
                 )}
 
+                {/* Add to Day Plan */}
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={[styles.label, { color: t.textMuted }]}>Add to Day Plan</Text>
+                  <Switch
+                    value={addToDayPlan}
+                    onValueChange={setAddToDayPlan}
+                    trackColor={{ false: t.bgCard, true: accentColor }}
+                    thumbColor={addToDayPlan ? '#1A1628' : t.textMuted}
+                  />
+                </View>
+
+                {addToDayPlan && (
+                  <View style={[styles.dayPlanBox, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}>
+                    {/* Time selection */}
+                    <Text style={[styles.subFieldLabel, { color: t.textMuted }]}>Scheduled Time</Text>
+                    <View style={styles.timeStatusBox}>
+                      <Text style={{ fontSize: 15 }}>⏰</Text>
+                      <Text style={[styles.dateText, { color: dayPlanTime >= 0 ? t.textPrimary : t.textMuted }]}>
+                        {dayPlanTime >= 0 ? formatMinutes(dayPlanTime) : 'Unscheduled (Inbox Tray)'}
+                      </Text>
+                      <TouchableOpacity
+                        style={[styles.smallActionBtn, { borderColor: accentColor, backgroundColor: `${accentColor}22` }]}
+                        onPress={() => setActivePicker('dayPlan_time')}
+                      >
+                        <Text style={[styles.smallActionBtnText, { color: accentColor }]}>Pick Time</Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    {/* Quick time presets */}
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: SPACING[1] }}>
+                      {[
+                        { label: 'Inbox', value: -1 },
+                        { label: '9:00 AM', value: 9 * 60 },
+                        { label: '12:00 PM', value: 12 * 60 },
+                        { label: '2:00 PM', value: 14 * 60 },
+                        { label: '5:00 PM', value: 17 * 60 },
+                        { label: '8:00 PM', value: 20 * 60 },
+                      ].map((p) => {
+                        const isSelected = dayPlanTime === p.value;
+                        return (
+                          <TouchableOpacity
+                            key={p.label}
+                            onPress={() => setDayPlanTime(p.value)}
+                            style={[
+                              styles.smallPresetChip,
+                              {
+                                backgroundColor: isSelected ? `${accentColor}22` : t.bgPrimary,
+                                borderColor:     isSelected ? accentColor : t.bgPanelBorder,
+                              },
+                            ]}
+                          >
+                            <Text style={[styles.smallPresetText, { color: isSelected ? accentColor : t.textMuted }]}>
+                              {p.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+
+                    {/* Duration selection */}
+                    <Text style={[styles.subFieldLabel, { color: t.textMuted, marginTop: SPACING[2] }]}>Duration</Text>
+                    <View style={styles.durationPresetRow}>
+                      {[15, 30, 45, 60, 90, 120].map((dur) => {
+                        const isSelected = dayPlanDuration === dur;
+                        return (
+                          <TouchableOpacity
+                            key={dur}
+                            onPress={() => setDayPlanDuration(dur)}
+                            style={[
+                              styles.durationChip,
+                              {
+                                backgroundColor: isSelected ? `${accentColor}22` : t.bgPrimary,
+                                borderColor:     isSelected ? accentColor : t.bgPanelBorder,
+                              },
+                            ]}
+                          >
+                            <Text style={[styles.durationChipText, { color: isSelected ? accentColor : t.textMuted }]}>
+                              {dur >= 60 ? `${dur / 60}h` : `${dur}m`}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+                )}
+
+                {activePicker === 'dayPlan_time' && (
+                  <DateTimePicker
+                    value={minutesToDate(dayPlanTime >= 0 ? dayPlanTime : 9 * 60)}
+                    mode="time"
+                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    onChange={(event, selectedDate) => {
+                      setActivePicker(null);
+                      if (event.type === 'dismissed' || !selectedDate) return;
+                      setDayPlanTime(selectedDate.getHours() * 60 + selectedDate.getMinutes());
+                    }}
+                  />
+                )}
+
                 {/* Recurrence */}
                 <Text style={[styles.label, { color: t.textMuted }]}>Repeat</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.recurrenceScroll}>
@@ -393,6 +527,15 @@ function formatDate(d: Date) {
 function formatTime(d: Date) {
   return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
+function minutesToDate(minutes: number): Date {
+  const d = new Date();
+  if (minutes < 0) {
+    d.setHours(9, 0, 0, 0);
+  } else {
+    d.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+  }
+  return d;
+}
 
 const styles = StyleSheet.create({
   scrim:     { flex: 1, justifyContent: 'flex-end' },
@@ -410,6 +553,63 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs,
     letterSpacing: 1.5, textTransform: 'uppercase',
+  },
+  subFieldLabel: {
+    fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs,
+    letterSpacing: 0.5,
+  },
+  sectionHeaderRow: {
+    flexDirection:  'row',
+    alignItems:     'center',
+    justifyContent: 'space-between',
+    marginTop:      SPACING[1],
+  },
+  dayPlanBox: {
+    borderWidth:       1,
+    borderRadius:      RADIUS.lg,
+    padding:           SPACING[3],
+    gap:               SPACING[2],
+  },
+  timeStatusBox: {
+    flexDirection:     'row',
+    alignItems:        'center',
+    gap:               SPACING[2],
+  },
+  smallActionBtn: {
+    borderWidth:       1,
+    borderRadius:      RADIUS.full,
+    paddingHorizontal: SPACING[3],
+    paddingVertical:   SPACING[1],
+  },
+  smallActionBtnText: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize:   FONT_SIZE.xs,
+  },
+  smallPresetChip: {
+    borderWidth:       1,
+    borderRadius:      RADIUS.full,
+    paddingHorizontal: SPACING[2.5],
+    paddingVertical:   SPACING[1],
+    marginRight:       SPACING[2],
+  },
+  smallPresetText: {
+    fontFamily: FONTS.body,
+    fontSize:   FONT_SIZE.xs,
+  },
+  durationPresetRow: {
+    flexDirection: 'row',
+    flexWrap:      'wrap',
+    gap:           SPACING[2],
+  },
+  durationChip: {
+    borderWidth:       1,
+    borderRadius:      RADIUS.full,
+    paddingHorizontal: SPACING[3],
+    paddingVertical:   SPACING[1.5],
+  },
+  durationChipText: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize:   FONT_SIZE.xs,
   },
   titleInput: {
     fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.lg,
