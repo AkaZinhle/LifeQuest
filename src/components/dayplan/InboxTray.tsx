@@ -10,7 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
 import { useDayPlanStore } from '../../store/useDayPlanStore';
-import { GlassPanel, GoldDivider } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider } from '../ui';
 import { FONTS, FONT_SIZE, SPACING, RADIUS, SHADOW } from '../../constants/theme';
 import type DayPlanEvent from '../../db/models/DayPlanEvent';
 
@@ -71,7 +71,7 @@ function InboxPill({
           ]}
         >
           {event.icon ? (
-            <Text style={{ fontSize: 14 }}>{event.icon}</Text>
+            <AppIcon name={event.icon} size={14} color={event.colorHex} />
           ) : null}
           <View style={{ flex: 1 }}>
             <Text
@@ -232,7 +232,7 @@ export function InboxTray({
                   { backgroundColor: `${ev.colorHex}22`, borderColor: ev.colorHex },
                 ]}
               >
-                {ev.icon ? <Text style={{ fontSize: 11 }}>{ev.icon}</Text> : null}
+                {ev.icon ? <AppIcon name={ev.icon} size={11} color={ev.colorHex} /> : null}
                 <Text
                   style={[styles.miniText, { color: t.textSecondary }]}
                   numberOfLines={1}

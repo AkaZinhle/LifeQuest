@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
 import { useTheme } from '../../store/useThemeStore';
+import { AppIcon } from './AppIcon';
 import { FONTS, FONT_SIZE, RADIUS, SPACING } from '../../constants/theme';
 
 export interface SwipeToDeleteProps {
@@ -103,7 +104,7 @@ export function SwipeToDelete({
           style={[styles.deleteButton, { backgroundColor: t.accentRed, borderRadius: radius }]}
         >
           <Animated.View style={[styles.actionContent, { opacity, transform: [{ translateX: trans }, { scale }] }]}>
-            <Text style={styles.actionIcon}>🗑</Text>
+            <AppIcon name="cool:trash" size={20} color="#FFFFFF" />
             <Text style={styles.actionText}>Delete</Text>
           </Animated.View>
         </TouchableOpacity>

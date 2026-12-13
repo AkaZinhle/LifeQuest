@@ -10,7 +10,7 @@ import Animated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../store/useThemeStore';
 import { useUserStore } from '../../store/useUserStore';
-import { SwipeToDelete } from '../ui';
+import { AppIcon, SwipeToDelete } from '../ui';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS, SHADOW, DURATION,
 } from '../../constants/theme';
@@ -140,7 +140,7 @@ export function ShopItemCard({
             styles.iconWrap,
             { backgroundColor: justBought ? `${t.accentGreen}22` : `${t.interactive}15` },
           ]}>
-            <Text style={styles.icon}>{item.icon || '🎁'}</Text>
+            <AppIcon name={item.icon || 'cool:gift'} size={26} color={t.accentGold} />
           </View>
 
           {/* Content */}

@@ -31,13 +31,12 @@ npm install -g expo-cli eas-cli
 ```
 The `-g` means "install globally so I can use it anywhere".
 
-### Step 4 · Expo Go app on your phone
-This is how you'll see the app on a real device without any complicated setup.
+### Step 4 · Device preview
 
-- **iPhone:** Search "Expo Go" in the App Store
-- **Android:** Search "Expo Go" in the Google Play Store
-
-Download and install it. You'll use this to preview the app.
+This app uses native modules, including WatermelonDB's SQLite adapter, so it
+cannot run in Expo Go. Use an EAS development or preview build on a device.
+Installing an iOS build directly requires an Apple Developer Program membership;
+see the iPhone instructions below.
 
 ### Step 5 · Optional but recommended: VS Code
 The best free code editor. Download from https://code.visualstudio.com
@@ -167,6 +166,7 @@ on-device only. With it, data syncs across all your devices.
    the contents of these files, then click Run:
    - `supabase/migrations/v1_initial_schema.sql`
    - `supabase/migrations/v2_helpers.sql`
+   - `supabase/migrations/v3_todo_icons.sql`
 
 That's it — cloud sync is now live.
 
@@ -288,7 +288,7 @@ File to create: `app/(auth)/login.tsx`
 
 ---
 
-## PART 6 — BUILDING FOR THE APP STORE
+## PART 6 — BUILDING FOR IPHONE / THE APP STORE
 
 When you're ready to ship, use **EAS Build** (Expo's cloud build service).
 This compiles your code into a real iOS `.ipa` / Android `.aab` file.
@@ -305,10 +305,31 @@ eas login
 eas build:configure
 ```
 
-### Build for testing (TestFlight / Internal Testing)
+### Install a preview build on a registered iPhone
+
+The `preview` EAS profile is configured for internal distribution. This produces
+an install link and QR code for direct installation; it is not an Expo Go QR.
+The configured iOS bundle identifier is `com.akazinhle.lifequest`. An iPhone
+must first be registered to your Apple Developer team. Direct installation and
+TestFlight both require an active, paid Apple Developer Program membership; a
+free Apple ID alone cannot create these signed iOS builds.
+
 ```bash
-# iOS (uploads to TestFlight automatically)
-eas build --platform ios --profile preview
+npx eas-cli login
+npx eas-cli device:create
+npx eas-cli build --platform ios --profile preview
+```
+
+Follow the device-registration prompt on the iPhone. After the cloud build
+finishes, open its EAS build page on the iPhone and scan the displayed QR code.
+Direct installation requires an active Apple Developer Program membership and
+the registered device's UDID in the provisioning profile.
+
+### Build for testing (TestFlight)
+```bash
+# Create an App Store-signed build, then upload it to TestFlight
+npx eas build --platform ios --profile production
+npx eas submit --platform ios
 
 # Android (generates APK for direct install)
 eas build --platform android --profile preview
@@ -316,9 +337,8 @@ eas build --platform android --profile preview
 
 ### Build for App Store submission
 ```bash
-# iOS
-eas build --platform ios --profile production
-eas submit --platform ios
+npx eas build --platform ios --profile production
+npx eas submit --platform ios
 
 # Android  
 eas build --platform android --profile production

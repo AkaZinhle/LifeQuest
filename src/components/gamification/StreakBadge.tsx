@@ -5,6 +5,7 @@ import Animated, {
   withRepeat, withSequence, withTiming, withSpring,
 } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
+import { AppIcon } from '../ui';
 import { FONTS, FONT_SIZE, SPACING, RADIUS, DURATION } from '../../constants/theme';
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -51,7 +52,9 @@ export function StreakBadge({
   if (size === 'lg') {
     return (
       <View style={[styles.lgCard, { borderColor: isActive ? accentColor : t.bgPanelBorder, backgroundColor: t.bgCard }, style]}>
-        <Animated.Text style={[styles.lgFlame, flameStyle]}>🔥</Animated.Text>
+        <Animated.View style={[styles.lgFlame, flameStyle]}>
+          <AppIcon name="cool:flame" size={28} color={accentColor} />
+        </Animated.View>
         <Text style={[styles.lgNum, { color: isActive ? accentColor : t.textMuted }]}>
           {streak}
         </Text>
@@ -74,7 +77,9 @@ export function StreakBadge({
         style,
       ]}
     >
-      <Animated.Text style={[{ fontSize: 11 }, flameStyle]}>🔥</Animated.Text>
+      <Animated.View style={flameStyle}>
+        <AppIcon name="cool:flame" size={11} color={accentColor} />
+      </Animated.View>
       <Text style={[styles.smText, { color: isActive ? accentColor : t.textMuted }]}>
         {streak}d
       </Text>
@@ -100,7 +105,7 @@ const styles = StyleSheet.create({
     padding:       SPACING[4],
     gap:           SPACING[1],
   },
-  lgFlame: { fontSize: 32, lineHeight: 40 },
+  lgFlame: { alignItems: 'center', justifyContent: 'center', height: 40 },
   lgNum:   { fontFamily: FONTS.displayBold, fontSize: 40, lineHeight: 48 },
   lgLabel: { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.sm, letterSpacing: 1 },
   lgBest:  { fontFamily: FONTS.body, fontSize: FONT_SIZE.xs },

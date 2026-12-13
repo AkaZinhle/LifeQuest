@@ -12,6 +12,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../store/useThemeStore';
 import { useDayPlanStore } from '../../store/useDayPlanStore';
 import { XPParticles, XPLabel } from '../particles';
+import { AppIcon } from '../ui';
 import { formatMinutes, formatDuration } from '../../utils/timelineLayout';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS, SHADOW, DURATION,
@@ -184,9 +185,7 @@ export function TimelineBlock({
           <View style={styles.topRow}>
             {/* Icon — scales with duration */}
             {event.icon ? (
-              <Text style={{ fontSize: iconSize, lineHeight: iconSize + 4 }}>
-                {event.icon}
-              </Text>
+              <AppIcon name={event.icon} size={iconSize} color={event.colorHex} />
             ) : null}
 
             {/* Title + time */}

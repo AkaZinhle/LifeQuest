@@ -7,7 +7,7 @@ import Animated, {
   useSharedValue, useAnimatedStyle, withSpring, FadeIn,
 } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
-import { GlassPanel, GoldDivider } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider } from '../ui';
 import { useCalendarSync } from '../../hooks/useCalendarSync';
 import { FONTS, FONT_SIZE, SPACING, RADIUS, SHADOW } from '../../constants/theme';
 import type CalendarLayer from '../../db/models/CalendarLayer';
@@ -21,9 +21,9 @@ const SOURCE_LABELS: Record<string, string> = {
 };
 
 const SOURCE_ICONS: Record<string, string> = {
-  google: '🌐',
-  apple:  '🍎',
-  local:  '📋',
+  google: 'cool:globe',
+  apple:  'cool:mobile',
+  local:  'cool:clipboard-list',
 };
 
 // ─── Layer row ────────────────────────────────────────────────────────────────
@@ -79,7 +79,7 @@ function LayerRow({
             {layer.name}
           </Text>
           <View style={styles.sourcePill}>
-            <Text style={{ fontSize: 9 }}>{SOURCE_ICONS[layer.source] ?? '📋'}</Text>
+            <AppIcon name={SOURCE_ICONS[layer.source] ?? 'cool:clipboard-list'} size={12} color={layer.colorHex} />
             <Text style={[styles.sourceText, { color: t.textMuted }]}>
               {SOURCE_LABELS[layer.source] ?? 'Local'}
             </Text>
@@ -241,7 +241,7 @@ export function LayerToggle({
         disabled={syncingAll}
         style={[styles.importBtn, { borderColor: t.bgPanelBorder, opacity: syncingAll ? 0.5 : 1 }]}
       >
-        <Text style={{ fontSize: 12 }}>📱</Text>
+        <AppIcon name="cool:mobile" size={12} color={t.interactive} />
         <Text style={[styles.importText, { color: t.interactive }]}>
           {syncingAll ? 'Importing…' : 'Import from Device'}
         </Text>

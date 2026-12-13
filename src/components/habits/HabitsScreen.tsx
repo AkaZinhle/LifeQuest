@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import Animated, { FadeIn, Layout } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
+import { AppIcon } from '../ui';
 import { useHabits } from '../../hooks/useHabits';
 import { HabitRow }       from './HabitRow';
 import { HabitFormSheet } from './HabitFormSheet';
@@ -69,7 +70,7 @@ export function HabitsScreen() {
       >
         <View style={styles.summaryRow}>
           <DiamondIcon size="md" color={allDoneToday ? t.accentGold : t.bgCard}>
-            <Text style={{ fontSize: 14 }}>{allDoneToday ? '🏆' : '🔥'}</Text>
+            <AppIcon name={allDoneToday ? 'cool:trophy' : 'cool:flame'} size={14} color={allDoneToday ? t.accentGold : t.accentRed} />
           </DiamondIcon>
 
           <View style={styles.summaryText}>
@@ -116,7 +117,7 @@ export function HabitsScreen() {
         {habits.length === 0 && !loading && (
           <Animated.View entering={FadeIn} style={styles.emptyState}>
             <DiamondIcon size="xl" color={t.bgCard}>
-              <Text style={{ fontSize: 26 }}>🔥</Text>
+              <AppIcon name="cool:flame" size={26} color={t.accentRed} />
             </DiamondIcon>
             <Text style={[styles.emptyTitle, { color: t.textSecondary }]}>
               No habits yet

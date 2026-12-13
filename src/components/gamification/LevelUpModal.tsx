@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../store/useThemeStore';
+import { AppIcon } from '../ui';
 import { useUserStore } from '../../store/useUserStore';
 import { GlassPanel, GoldDivider, XPBar } from '../ui';
 import { XPParticles } from '../particles';
@@ -140,9 +141,9 @@ export function LevelUpModal({
 
             <View style={styles.cardContent}>
               {/* Rank icon */}
-              <Animated.Text style={[styles.rankIcon, numStyle]}>
-                {rank.icon}
-              </Animated.Text>
+              <Animated.View style={[{ alignItems: 'center', justifyContent: 'center' }, numStyle]}>
+                <AppIcon name={rank.icon} size={32} color={rank.color} />
+              </Animated.View>
 
               {/* Level number */}
               <Animated.View style={numStyle}>

@@ -12,7 +12,7 @@ import { useDayPlanStore } from '../../store/useDayPlanStore';
 import { useDayPlan } from '../../hooks/useDayPlan';
 import { Timeline }  from './Timeline';
 import { InboxTray } from './InboxTray';
-import { GlassPanel, GoldDivider, DiamondIcon } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider, DiamondIcon, IconPicker } from '../ui';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS, SHADOW,
 } from '../../constants/theme';
@@ -43,7 +43,6 @@ const START_TIME_PRESETS = [
   { label: '8:00 PM',  value: 20 * 60 },
 ];
 
-const EVENT_ICONS = ['💼', '📚', '🏋', '🍎', '🚗', '💡', '🎯', '🧹', '💻', '📞', '🎵', '🌿', '⚔️', '🔥'];
 const EVENT_COLORS = ['#7C83FD', '#72D97A', '#F4C542', '#E05C6A', '#9B79F0', '#FFB74D', '#4FC3F7', '#F06292'];
 
 function minutesToDate(minutes: number): Date {
@@ -86,7 +85,7 @@ function EventFormSheet({
 
   const [tab,            setTab]            = useState<'custom' | 'quest' | 'habit'>('custom');
   const [title,          setTitle]          = useState('');
-  const [icon,           setIcon]           = useState(EVENT_ICONS[0]);
+  const [icon,           setIcon]           = useState('cool:calendar');
   const [color,          setColor]          = useState(EVENT_COLORS[0]);
   const [startTime,      setStartTime]      = useState<number>(INBOX_START_TIME);
   const [duration,       setDuration]       = useState(30);
@@ -123,7 +122,7 @@ function EventFormSheet({
   useEffect(() => {
     if (event) {
       setTitle(event.title);
-      setIcon(event.icon || EVENT_ICONS[0]);
+      setIcon(event.icon || 'cool:calendar');
       setColor(event.colorHex);
       setDuration(event.durationMinutes);
       setCustomDurStr(String(event.durationMinutes));
@@ -134,7 +133,7 @@ function EventFormSheet({
       const nowMin = currentMinutes();
       const roundedStart = Math.min(1380, Math.ceil(nowMin / 30) * 30);
       setTitle('');
-      setIcon(EVENT_ICONS[0]);
+      setIcon('cool:calendar');
       setColor(EVENT_COLORS[0]);
       setDuration(30);
       setCustomDurStr('30');
@@ -148,14 +147,14 @@ function EventFormSheet({
     setTitle(q.todo.title);
     setTodoId(q.todo.id);
     if (q.list?.colorHex) setColor(q.list.colorHex);
-    setIcon('⚔️');
+    setIcon(q.todo.icon);
   };
 
   const handleSelectHabit = (h: Habit) => {
     setTitle(h.name);
     setTodoId(`habit:${h.id}`);
     setColor(h.colorHex);
-    setIcon(h.icon || '🔥');
+    setIcon(h.icon || 'cool:flame');
     if (h.type === 'timer' && h.targetValue > 0) {
       const mins = Math.max(5, Math.round(h.targetValue / 60));
       setDuration(mins);
@@ -214,9 +213,10 @@ function EventFormSheet({
                         tab !== 'custom' && { borderColor: t.bgPanelBorder },
                       ]}
                     >
-                      <Text style={[styles.tabBtnText, { color: tab === 'custom' ? color : t.textMuted }]}>
-                        ✏️ Custom
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                        <AppIcon name="cool:pencil" size={13} color={tab === 'custom' ? color : t.textMuted} />
+                        <Text style={[styles.tabBtnText, { color: tab === 'custom' ? color : t.textMuted }]}>Custom</Text>
+                      </View>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -227,9 +227,10 @@ function EventFormSheet({
                         tab !== 'quest' && { borderColor: t.bgPanelBorder },
                       ]}
                     >
-                      <Text style={[styles.tabBtnText, { color: tab === 'quest' ? t.accentGold : t.textMuted }]}>
-                        ⚔️ Quest ({quests.length})
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                        <AppIcon name="cool:sword" size={13} color={tab === 'quest' ? t.accentGold : t.textMuted} />
+                        <Text style={[styles.tabBtnText, { color: tab === 'quest' ? t.accentGold : t.textMuted }]}>Quest ({quests.length})</Text>
+                      </View>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -240,9 +241,10 @@ function EventFormSheet({
                         tab !== 'habit' && { borderColor: t.bgPanelBorder },
                       ]}
                     >
-                      <Text style={[styles.tabBtnText, { color: tab === 'habit' ? t.accentGreen : t.textMuted }]}>
-                        🔥 Habit ({habitsList.length})
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                        <AppIcon name="cool:flame" size={13} color={tab === 'habit' ? t.accentGreen : t.textMuted} />
+                        <Text style={[styles.tabBtnText, { color: tab === 'habit' ? t.accentGreen : t.textMuted }]}>Habit ({habitsList.length})</Text>
+                      </View>
                     </TouchableOpacity>
                   </View>
                 )}
@@ -340,7 +342,7 @@ function EventFormSheet({
                                 },
                               ]}
                             >
-                              <Text style={{ fontSize: 16 }}>{h.icon || '🔥'}</Text>
+                              <AppIcon name={h.icon || 'cool:flame'} size={16} color={h.colorHex} />
                               <View style={{ flex: 1, gap: 2 }}>
                                 <Text
                                   style={[
@@ -382,20 +384,7 @@ function EventFormSheet({
                 {tab === 'custom' && (
                   <>
                     <Text style={[styles.fieldLabel, { color: t.textMuted }]}>Icon</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                      {EVENT_ICONS.map((ic) => (
-                        <TouchableOpacity
-                          key={ic}
-                          onPress={() => setIcon(ic)}
-                          style={[styles.iconOpt, {
-                            backgroundColor: icon === ic ? `${color}33` : t.bgCard,
-                            borderColor:     icon === ic ? color : t.bgPanelBorder,
-                          }]}
-                        >
-                          <Text style={{ fontSize: 18 }}>{ic}</Text>
-                        </TouchableOpacity>
-                      ))}
-                    </ScrollView>
+                    <IconPicker value={icon} onChange={setIcon} color={color} />
 
                     <Text style={[styles.fieldLabel, { color: t.textMuted }]}>Colour</Text>
                     <View style={styles.colorRow}>
@@ -415,7 +404,7 @@ function EventFormSheet({
                 
                 {/* Time status badge */}
                 <View style={[styles.timeStatusBox, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}>
-                  <Text style={{ fontSize: 16 }}>⏰</Text>
+                  <AppIcon name="cool:clock" size={16} color={color} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.timeStatusTitle, { color: isScheduled ? t.textPrimary : t.textMuted }]}>
                       {isScheduled ? formatMinutes(startTime) : 'Unscheduled (Inbox Tray)'}

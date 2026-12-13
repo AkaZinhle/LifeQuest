@@ -8,7 +8,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../store/useThemeStore';
 import { useUserStore } from '../../store/useUserStore';
-import { GlassPanel, GoldDivider, XPBar, CoinBadge, DiamondIcon } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider, XPBar, CoinBadge, DiamondIcon } from '../ui';
 import { rankForLevel } from '../../constants/xpTable';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS,
@@ -114,14 +114,14 @@ export function AvatarScreen() {
                 style={styles.profilePlaceholder}
               >
                 <Text style={[styles.profileInitials, { color: rank.color }]}>
-                  {displayName ? displayName.charAt(0).toUpperCase() : '⚔'}
+                  {displayName ? displayName.charAt(0).toUpperCase() : 'H'}
                 </Text>
               </LinearGradient>
             )}
 
             {/* Change Photo Badge */}
             <View style={[styles.photoBadge, { backgroundColor: rank.color }]}>
-              <Text style={{ fontSize: 12, color: '#1A1628' }}>📷</Text>
+              <AppIcon name="cool:camera" size={12} color="#1A1628" />
             </View>
           </TouchableOpacity>
 
@@ -152,13 +152,13 @@ export function AvatarScreen() {
               <Text style={[styles.displayName, { color: t.textPrimary }]}>
                 {displayName || 'Hero'}
               </Text>
-              <Text style={{ fontSize: 14, color: t.accentGold, marginLeft: 6 }}>✏️</Text>
+              <AppIcon name="cool:pencil" size={14} color={t.accentGold} />
             </TouchableOpacity>
           )}
 
           {/* Rank Badge */}
           <View style={[styles.rankPill, { backgroundColor: `${rank.color}22`, borderColor: rank.color }]}>
-            <Text style={{ fontSize: 14 }}>{rank.icon}</Text>
+            <AppIcon name={rank.icon} size={14} color={rank.color} />
             <Text style={[styles.rankText, { color: rank.color }]}>
               {rank.title.toUpperCase()}
             </Text>
@@ -202,7 +202,7 @@ export function AvatarScreen() {
           onPress={handlePickPhoto}
           style={[styles.actionBox, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}
         >
-          <Text style={{ fontSize: 18 }}>📸</Text>
+          <AppIcon name="cool:camera" size={18} color={t.accentGold} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.actionBoxTitle, { color: t.textPrimary }]}>
               Change Profile Picture

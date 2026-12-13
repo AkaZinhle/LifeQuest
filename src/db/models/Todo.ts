@@ -32,6 +32,7 @@ export default class Todo extends Model {
   /** Empty string means this is a top-level task (not a subtask). */
   @field('parent_todo_id')      parentTodoId!: string;
   @field('title')               title!: string;
+  @field('icon')                icon!: string;
   @field('notes')               notes!: string;
   @field('is_completed')        isCompleted!: boolean;
   @field('priority')            priority!: TodoPriority;

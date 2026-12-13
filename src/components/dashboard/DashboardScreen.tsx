@@ -6,6 +6,7 @@ import {
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Q } from '@nozbe/watermelondb';
 import { useTheme } from '../../store/useThemeStore';
+import { AppIcon } from '../ui';
 import { useUserStore } from '../../store/useUserStore';
 import { useDayPlanStore } from '../../store/useDayPlanStore';
 import { collections } from '../../db';
@@ -162,17 +163,17 @@ export function DashboardScreen({ onNavigate }: DashboardScreenProps) {
           <Text style={[styles.quickAddLabel, { color: t.textMuted }]}>Quick add</Text>
           <View style={styles.quickBtns}>
             {[
-              { icon: '⚔', label: 'Quest',    screen: 'todos'   },
-              { icon: '🔥', label: 'Habit',    screen: 'habits'  },
-              { icon: '📅', label: 'Day Plan', screen: 'dayplan' },
-              { icon: '📔', label: 'Diary',    screen: 'diary'   },
+              { icon: 'cool:sword', label: 'Quest',    screen: 'todos'   },
+              { icon: 'cool:flame', label: 'Habit',    screen: 'habits'  },
+              { icon: 'cool:calendar', label: 'Day Plan', screen: 'dayplan' },
+              { icon: 'cool:notebook', label: 'Diary',    screen: 'diary'   },
             ].map(({ icon, label, screen }) => (
               <TouchableOpacity
                 key={screen}
                 onPress={() => onNavigate(screen)}
                 style={[styles.quickBtn, { backgroundColor: t.bgCard, borderColor: t.bgPanelBorder }]}
               >
-                <Text style={{ fontSize: 16 }}>{icon}</Text>
+                <AppIcon name={icon} size={16} color={t.accentGold} />
                 <Text style={[styles.quickBtnLabel, { color: t.textSecondary }]}>{label}</Text>
               </TouchableOpacity>
             ))}

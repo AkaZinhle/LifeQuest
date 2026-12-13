@@ -1,4 +1,4 @@
-import { schemaMigrations } from '@nozbe/watermelondb/Schema/migrations';
+import { addColumns, schemaMigrations } from '@nozbe/watermelondb/Schema/migrations';
 
 /**
  * LifeQuest Database Migrations
@@ -10,13 +10,15 @@ import { schemaMigrations } from '@nozbe/watermelondb/Schema/migrations';
  */
 export default schemaMigrations({
   migrations: [
-    // ── Future migrations go here (starting from toVersion: 2) ─────────────
-    // {
-    //   toVersion: 2,
-    //   steps: [
-    //     addColumns({ ... }),
-    //   ],
-    // },
+    {
+      toVersion: 2,
+      steps: [
+        addColumns({
+          table: 'todos',
+          columns: [{ name: 'icon', type: 'string' }],
+        }),
+      ],
+    },
   ],
 });
 

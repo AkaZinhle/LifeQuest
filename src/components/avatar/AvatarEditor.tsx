@@ -11,7 +11,7 @@ import { useTheme } from '../../store/useThemeStore';
 import { useUserStore } from '../../store/useUserStore';
 import { useAvatarStore } from '../../store/useAvatarStore';
 import { PixelAvatar } from './PixelAvatar';
-import { GlassPanel, GoldDivider, CoinBadge, DiamondIcon } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider, CoinBadge, DiamondIcon } from '../ui';
 import {
   AVATAR_PARTS, SKIN_TONES, partsForCategory,
   OPTIONAL_CATEGORIES,
@@ -23,14 +23,14 @@ import {
 } from '../../constants/theme';
 
 // ─── Category tab config ──────────────────────────────────────────────────────
-const CATEGORY_TABS: { id: AvatarCategory | 'skin'; label: string; emoji: string }[] = [
-  { id: 'skin',      label: 'Skin',     emoji: '🎨' },
-  { id: 'hair',      label: 'Hair',     emoji: '✂'  },
-  { id: 'top',       label: 'Top',      emoji: '👕'  },
-  { id: 'bottom',    label: 'Bottom',   emoji: '👖'  },
-  { id: 'shoes',     label: 'Shoes',    emoji: '👟'  },
-  { id: 'glasses',   label: 'Glasses',  emoji: '👓'  },
-  { id: 'accessory', label: 'Extra',    emoji: '🎒'  },
+const CATEGORY_TABS: { id: AvatarCategory | 'skin'; label: string; icon: string }[] = [
+  { id: 'skin',      label: 'Skin',     icon: 'cool:palette' },
+  { id: 'hair',      label: 'Hair',     icon: 'cool:scissors' },
+  { id: 'top',       label: 'Top',      icon: 'cool:shirt' },
+  { id: 'bottom',    label: 'Bottom',   icon: 'cool:shirt' },
+  { id: 'shoes',     label: 'Shoes',    icon: 'cool:footprints' },
+  { id: 'glasses',   label: 'Glasses',  icon: 'cool:eye' },
+  { id: 'accessory', label: 'Extra',    icon: 'cool:backpack' },
 ];
 
 // ─── Part card ────────────────────────────────────────────────────────────────
@@ -98,13 +98,17 @@ function PartCard({
               { backgroundColor: isEquipped ? `${t.accentGold}30` : `${t.interactive}18` },
             ]}
           >
-            <Text style={{ fontSize: 22 }}>
-              {part.category === 'hair'      ? '💇' :
-               part.category === 'top'       ? '👕' :
-               part.category === 'bottom'    ? '👖' :
-               part.category === 'shoes'     ? '👟' :
-               part.category === 'glasses'   ? '👓' : '✨'}
-            </Text>
+            <AppIcon
+              name={
+                part.category === 'hair' ? 'cool:scissors'
+                  : part.category === 'top' || part.category === 'bottom' ? 'cool:shirt'
+                    : part.category === 'shoes' ? 'cool:footprints'
+                      : part.category === 'glasses' ? 'cool:eye'
+                        : 'cool:sparkles'
+              }
+              size={22}
+              color={t.textSecondary}
+            />
           </View>
 
           {/* Label */}
@@ -289,7 +293,7 @@ export function AvatarEditor({ visible, onClose }: AvatarEditorProps) {
                       activeTab !== tab.id && { borderColor: 'transparent' },
                     ]}
                   >
-                    <Text style={{ fontSize: 14 }}>{tab.emoji}</Text>
+                    <AppIcon name={tab.icon} size={14} color={t.textSecondary} />
                     <Text style={[
                       styles.tabLabel,
                       { color: activeTab === tab.id ? t.accentGold : t.textMuted },

@@ -8,7 +8,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Q } from '@nozbe/watermelondb';
 import { collections } from '../../db';
 import { useTheme } from '../../store/useThemeStore';
-import { GlassPanel, GoldDivider } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider, IconPicker } from '../ui';
 import { formatMinutes } from '../../utils/timelineLayout';
 import type Habit from '../../db/models/Habit';
 import type { HabitType } from '../../db/models/Habit';
@@ -19,11 +19,6 @@ import { FONTS, FONT_SIZE, SPACING, RADIUS } from '../../constants/theme';
 const HABIT_COLORS = [
   '#7C83FD', '#9B79F0', '#72D97A', '#F4C542',
   '#E05C6A', '#4FC3F7', '#FFB74D', '#F06292',
-];
-
-const HABIT_ICONS = [
-  '💪', '🏃', '📚', '💧', '🧘', '🎯', '✍️', '🌱',
-  '🍎', '😴', '🧹', '💊', '🎸', '🖊', '🚴', '🏋',
 ];
 
 const RECURRENCE_OPTIONS = [
@@ -52,11 +47,11 @@ const REMINDER_PRESETS = [
   { label: '9:00 PM',  time: '21:00' },
 ];
 
-type TypeOption = { id: HabitType; label: string; emoji: string; desc: string };
+type TypeOption = { id: HabitType; label: string; icon: string; desc: string };
 const TYPE_OPTIONS: TypeOption[] = [
-  { id: 'boolean', label: 'Yes / No',  emoji: '✓',  desc: 'One tap to complete' },
-  { id: 'numeric', label: 'Count',     emoji: '#',  desc: 'Track a number (reps, glasses…)' },
-  { id: 'timer',   label: 'Timer',     emoji: '⏱', desc: 'Track elapsed time' },
+  { id: 'boolean', label: 'Yes / No',  icon: 'cool:check', desc: 'One tap to complete' },
+  { id: 'numeric', label: 'Count',     icon: 'cool:hash', desc: 'Track a number (reps, glasses…)' },
+  { id: 'timer',   label: 'Timer',     icon: 'cool:timer', desc: 'Track elapsed time' },
 ];
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -74,7 +69,7 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
   const isEditing = !!habit;
 
   const [name,          setName]          = useState('');
-  const [icon,          setIcon]          = useState(HABIT_ICONS[0]);
+  const [icon,          setIcon]          = useState('cool:activity');
   const [color,         setColor]         = useState(HABIT_COLORS[0]);
   const [type,          setType]          = useState<HabitType>('boolean');
   const [target,        setTarget]        = useState('1');
@@ -133,7 +128,7 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
           setAddToDayPlan(false);
         });
     } else {
-      setName(''); setIcon(HABIT_ICONS[0]); setColor(HABIT_COLORS[0]);
+      setName(''); setIcon('cool:activity'); setColor(HABIT_COLORS[0]);
       setType('boolean'); setTarget('1'); setUnit('');
       setRecur(RECURRENCE_OPTIONS[0].value); setReminderTime(''); setXpReward('15');
       setAddToDayPlan(false);
@@ -203,23 +198,7 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
 
                 {/* Icon row */}
                 <Text style={[styles.label, { color: t.textMuted }]}>Icon</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  {HABIT_ICONS.map((ic) => (
-                    <TouchableOpacity
-                      key={ic}
-                      onPress={() => setIcon(ic)}
-                      style={[
-                        styles.iconOption,
-                        {
-                          backgroundColor: icon === ic ? `${color}33` : t.bgCard,
-                          borderColor:     icon === ic ? color : t.bgPanelBorder,
-                        },
-                      ]}
-                    >
-                      <Text style={{ fontSize: 20 }}>{ic}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
+                <IconPicker value={icon} onChange={setIcon} color={color} />
 
                 {/* Color row */}
                 <Text style={[styles.label, { color: t.textMuted }]}>Colour</Text>
@@ -251,7 +230,7 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
                       },
                     ]}
                   >
-                    <Text style={{ fontSize: 18, width: 24 }}>{opt.emoji}</Text>
+                    <AppIcon name={opt.icon} size={18} color={type === opt.id ? color : t.textMuted} />
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.typeLabel, { color: type === opt.id ? color : t.textPrimary }]}>
                         {opt.label}
@@ -409,7 +388,7 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
                       style={[styles.dateTimeChip, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard, flex: 1 }]}
                       onPress={() => setShowTimePicker(true)}
                     >
-                      <Text style={{ fontSize: 16 }}>🔔</Text>
+                      <AppIcon name="cool:bell" size={16} color={color} />
                       <Text style={[styles.dateText, { color: reminderTime ? t.textPrimary : t.textMuted }]}>
                         {reminderTime ? `Reminder at ${formatTimeStr(reminderTime)}` : 'Set custom reminder time'}
                       </Text>
@@ -457,7 +436,7 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
                     {/* Time selection */}
                     <Text style={[styles.subFieldLabel, { color: t.textMuted }]}>Scheduled Time</Text>
                     <View style={styles.timeStatusBox}>
-                      <Text style={{ fontSize: 15 }}>⏰</Text>
+                      <AppIcon name="cool:clock" size={15} color={color} />
                       <Text style={[styles.dateText, { color: dayPlanTime >= 0 ? t.textPrimary : t.textMuted }]}>
                         {dayPlanTime >= 0 ? formatMinutes(dayPlanTime) : 'Unscheduled (Inbox Tray)'}
                       </Text>
@@ -687,7 +666,6 @@ const styles = StyleSheet.create({
     fontSize:   FONT_SIZE.xs,
   },
   nameInput: { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.lg, borderBottomWidth: 2, paddingVertical: SPACING[2] },
-  iconOption: { width: 44, height: 44, borderRadius: RADIUS.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginRight: SPACING[2] },
   colorRow:  { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING[2] },
   colorSwatch: { width: 32, height: 32, borderRadius: RADIUS.full },
   colorActive: { borderWidth: 3, borderColor: '#fff' },

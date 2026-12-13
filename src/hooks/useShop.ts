@@ -88,7 +88,7 @@ export function useShop(): UseShopReturn {
       return collections.shopItems.create((item) => {
         item.name        = params.name;
         item.description = params.description ?? '';
-        item.icon        = params.icon ?? '🎁';
+        item.icon        = params.icon ?? 'cool:gift';
         item.coinCost    = params.coinCost;
         item.isArchived  = false;
       });

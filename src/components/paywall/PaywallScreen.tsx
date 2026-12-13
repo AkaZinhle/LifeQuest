@@ -11,7 +11,7 @@ import Animated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../store/useThemeStore';
 import { useSubscription, FEATURE_DESCRIPTIONS, type PremiumFeature } from '../../hooks/useSubscription';
-import { GlassPanel, GoldDivider, XPBar, DiamondIcon } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider, XPBar, DiamondIcon } from '../ui';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS, SHADOW,
   LETTER_SPACING, DURATION,
@@ -19,15 +19,15 @@ import {
 import type { FormattedPackage } from '../../services/revenuecat';
 
 // ─── Feature list shown on the paywall ───────────────────────────────────────
-const PAYWALL_FEATURES: { feature: PremiumFeature; emoji: string }[] = [
-  { feature: 'cloud_sync',        emoji: '☁️' },
-  { feature: 'voice_notes',       emoji: '🎙' },
-  { feature: 'unlimited_journal', emoji: '📔' },
-  { feature: 'habit_analytics',   emoji: '📊' },
-  { feature: 'advanced_formatting',emoji: '✍️' },
-  { feature: 'custom_themes',     emoji: '🎨' },
-  { feature: 'export_data',       emoji: '📤' },
-  { feature: 'avatar_legendary',  emoji: '👑' },
+const PAYWALL_FEATURES: { feature: PremiumFeature; icon: string }[] = [
+  { feature: 'cloud_sync',         icon: 'cool:cloud' },
+  { feature: 'voice_notes',        icon: 'cool:microphone' },
+  { feature: 'unlimited_journal',  icon: 'cool:notebook' },
+  { feature: 'habit_analytics',    icon: 'cool:chart-bar-vertical' },
+  { feature: 'advanced_formatting',icon: 'cool:pencil' },
+  { feature: 'custom_themes',      icon: 'cool:palette' },
+  { feature: 'export_data',        icon: 'cool:upload' },
+  { feature: 'avatar_legendary',   icon: 'cool:crown' },
 ];
 
 // ─── Package card ─────────────────────────────────────────────────────────────
@@ -109,9 +109,9 @@ function PackageCard({
 
 // ─── Feature row ──────────────────────────────────────────────────────────────
 function FeatureRow({
-  emoji, label, delay,
+  icon, label, delay,
 }: {
-  emoji: string; label: string; delay: number;
+  icon: string; label: string; delay: number;
 }) {
   const t = useTheme();
   return (
@@ -120,7 +120,7 @@ function FeatureRow({
       style={styles.featureRow}
     >
       <View style={[styles.featureIcon, { backgroundColor: `${t.accentGold}18` }]}>
-        <Text style={{ fontSize: 16 }}>{emoji}</Text>
+        <AppIcon name={icon} size={16} color={t.accentGold} />
       </View>
       <Text style={[styles.featureLabel, { color: t.textSecondary }]}>{label}</Text>
       <Text style={[styles.featureCheck, { color: t.accentGreen }]}>✓</Text>
@@ -246,10 +246,10 @@ export function PaywallScreen({ onClose, sourceFeature }: PaywallScreenProps) {
 
         {/* ── Feature list ────────────────────────────────────────────────── */}
         <View style={styles.features}>
-          {PAYWALL_FEATURES.map(({ feature, emoji }, i) => (
+          {PAYWALL_FEATURES.map(({ feature, icon }, i) => (
             <FeatureRow
               key={feature}
-              emoji={emoji}
+              icon={icon}
               label={FEATURE_DESCRIPTIONS[feature] ?? feature}
               delay={i * 50}
             />

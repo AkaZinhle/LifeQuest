@@ -10,3 +10,5 @@ export { SwipeToDelete } from './SwipeToDelete';
 export type { NavItem }  from './AppShell';
 export type { SwipeToDeleteProps } from './SwipeToDelete';
 
+export { AppIcon } from './AppIcon';
+export { IconPicker } from './IconPicker';

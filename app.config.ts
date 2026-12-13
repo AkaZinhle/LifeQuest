@@ -20,7 +20,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 
   ios: {
     supportsTablet:      true,
-    bundleIdentifier:    'com.yourname.lifequest',
+    bundleIdentifier:    'com.akazinhle.lifequest',
     buildNumber:         '1',
     infoPlist: {
       // Calendar access
@@ -82,6 +82,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 
   extra: {
     ...config.extra,
+    eas: {
+      ...config.extra?.eas,
+      projectId: '5a828ef0-4d8c-413e-a03c-e94fe497aec5',
+    },
   },
 
   // Environment variables exposed to the JS bundle

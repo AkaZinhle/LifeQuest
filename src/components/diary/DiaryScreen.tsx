@@ -11,7 +11,7 @@ import { useTheme } from '../../store/useThemeStore';
 import { useDiary, todayStr, dateLabel } from '../../hooks/useDiary';
 import { JournalCalendarNav } from './JournalCalendarNav';
 import { EntryEditor }        from './EntryEditor';
-import { GlassPanel, GoldDivider, DiamondIcon, SwipeToDelete } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider, DiamondIcon, IconPicker, SwipeToDelete } from '../ui';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS, SHADOW,
   LETTER_SPACING, BREAKPOINTS,
@@ -20,7 +20,6 @@ import type DiaryFolder from '../../db/models/DiaryFolder';
 import type DiaryEntry  from '../../db/models/DiaryEntry';
 
 // ─── Folder icon + color presets ─────────────────────────────────────────────
-const FOLDER_ICONS  = ['📔', '📁', '📝', '💭', '✍️', '🗒', '📓', '🔖', '📜', '💡'];
 const FOLDER_COLORS = ['#9B79F0', '#7C83FD', '#72D97A', '#F4C542', '#E05C6A', '#FFB74D', '#4FC3F7'];
 
 // ─── New Folder Modal ─────────────────────────────────────────────────────────
@@ -33,13 +32,13 @@ function NewFolderModal({
 }) {
   const t = useTheme();
   const [name,  setName]  = useState('');
-  const [icon,  setIcon]  = useState(FOLDER_ICONS[1]);
+  const [icon,  setIcon]  = useState('cool:folder');
   const [color, setColor] = useState(FOLDER_COLORS[0]);
 
   const handleCreate = () => {
     if (!name.trim()) return;
     onCreate(name.trim(), icon, color);
-    setName(''); setIcon(FOLDER_ICONS[1]); setColor(FOLDER_COLORS[0]);
+    setName(''); setIcon('cool:folder'); setColor(FOLDER_COLORS[0]);
     onClose();
   };
 
@@ -60,23 +59,7 @@ function NewFolderModal({
               autoFocus maxLength={40}
             />
             <Text style={[styles.fieldLabel, { color: t.textMuted, marginTop: SPACING[3] }]}>Icon</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {FOLDER_ICONS.map((ic) => (
-                <TouchableOpacity
-                  key={ic}
-                  onPress={() => setIcon(ic)}
-                  style={[
-                    styles.iconOpt,
-                    {
-                      backgroundColor: icon === ic ? `${color}33` : t.bgCard,
-                      borderColor:     icon === ic ? color : t.bgPanelBorder,
-                    },
-                  ]}
-                >
-                  <Text style={{ fontSize: 20 }}>{ic}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            <IconPicker value={icon} onChange={setIcon} color={color} />
             <Text style={[styles.fieldLabel, { color: t.textMuted, marginTop: SPACING[3] }]}>Colour</Text>
             <View style={styles.colorGrid}>
               {FOLDER_COLORS.map((c) => (
@@ -137,7 +120,7 @@ function FolderRow({
           },
         ]}
       >
-        <Text style={{ fontSize: 16 }}>{folder.icon}</Text>
+        <AppIcon name={folder.icon} size={16} color={folder.colorHex} />
         <View style={styles.folderInfo}>
           <Text
             style={[
@@ -288,7 +271,7 @@ export function DiaryScreen() {
           ]}
           activeOpacity={0.7}
         >
-          <Text style={{ fontSize: 13 }}>📁</Text>
+          <AppIcon name="cool:folder" size={13} color={showFolders ? t.accentGold : t.textMuted} />
           <Text style={[styles.toggleBtnText, { color: showFolders ? t.accentGold : t.textMuted }]}>
             Folders {showFolders ? '◀' : '▶'}
           </Text>
@@ -305,7 +288,7 @@ export function DiaryScreen() {
           ]}
           activeOpacity={0.7}
         >
-          <Text style={{ fontSize: 13 }}>📋</Text>
+          <AppIcon name="cool:clipboard-list" size={13} color={showEntries ? t.interactive : t.textMuted} />
           <Text style={[styles.toggleBtnText, { color: showEntries ? (activeFolder?.colorHex ?? t.textPrimary) : t.textMuted }]}>
             {isJournalActive ? 'Calendar' : 'Notes'} {showEntries ? '◀' : '▶'}
           </Text>
@@ -316,7 +299,7 @@ export function DiaryScreen() {
         {/* Active folder name badge */}
         {activeFolder && (
           <View style={[styles.activeFolderChip, { borderColor: t.bgPanelBorder, backgroundColor: t.bgPrimary }]}>
-            <Text style={{ fontSize: 13 }}>{activeFolder.icon}</Text>
+            <AppIcon name={activeFolder.icon} size={14} color={activeFolder.colorHex} />
             <Text style={[styles.activeFolderChipText, { color: activeFolder.colorHex }]} numberOfLines={1}>
               {activeFolder.name}
             </Text>
@@ -424,9 +407,12 @@ export function DiaryScreen() {
 
             {/* Entry list header */}
             <View style={[styles.entryListHeader, { borderBottomColor: t.bgPanelBorder }]}>
-              <Text style={[styles.folderTitle, { color: t.textPrimary }]} numberOfLines={1}>
-                {activeFolder?.icon} {activeFolder?.name}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING[2], flex: 1 }}>
+                {activeFolder && <AppIcon name={activeFolder.icon} size={16} color={activeFolder.colorHex} />}
+                <Text style={[styles.folderTitle, { color: t.textPrimary }]} numberOfLines={1}>
+                  {activeFolder?.name}
+                </Text>
+              </View>
               <View style={{ flexDirection: 'row', gap: SPACING[1], alignItems: 'center' }}>
                 {!isJournalActive && (
                   <TouchableOpacity
@@ -497,7 +483,7 @@ export function DiaryScreen() {
           ) : (
             <View style={styles.editorEmpty}>
               <DiamondIcon size="xl" color={t.bgCard}>
-                <Text style={{ fontSize: 26 }}>📔</Text>
+                <AppIcon name="cool:notebook" size={26} color={t.accentGold} />
               </DiamondIcon>
               <Text style={[styles.emptyEditorText, { color: t.textSecondary }]}>
                 {isJournalActive ? 'Select a date from calendar to write' : 'Select or create a note'}
@@ -507,9 +493,12 @@ export function DiaryScreen() {
                   onPress={() => setShowEntries(true)}
                   style={[styles.openNotesBtn, { borderColor: t.accentGold, backgroundColor: `${t.accentGold}18` }]}
                 >
-                  <Text style={{ color: t.accentGold, fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.sm }}>
-                    📋 Open {isJournalActive ? 'Calendar' : 'Notes List'}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING[2] }}>
+                    <AppIcon name="cool:clipboard-list" size={14} color={t.accentGold} />
+                    <Text style={{ color: t.accentGold, fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.sm }}>
+                      Open {isJournalActive ? 'Calendar' : 'Notes List'}
+                    </Text>
+                  </View>
                 </TouchableOpacity>
               )}
             </View>

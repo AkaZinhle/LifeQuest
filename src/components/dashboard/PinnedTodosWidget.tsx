@@ -7,7 +7,7 @@ import Animated, {
   withSequence, FadeIn, Layout,
 } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
-import { GlassPanel, DiamondIcon, GoldDivider } from '../ui';
+import { AppIcon, GlassPanel, DiamondIcon, GoldDivider } from '../ui';
 import { XPParticles, XPLabel } from '../particles';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS, SHADOW,
@@ -103,7 +103,7 @@ function PinnedRow({
 
       {/* Due date */}
       {todo.dueDate && todo.isOverdue && (
-        <Text style={[styles.dueDate, { color: t.accentRed }]}>⚠</Text>
+        <AppIcon name="cool:warning" size={14} color={t.accentRed} />
       )}
     </Animated.View>
   );
@@ -120,7 +120,7 @@ export function PinnedTodosWidget({
     <GlassPanel animated style={styles.panel} padding={SPACING[4]}>
       <View style={styles.widgetHeader}>
         <DiamondIcon size="sm" color={t.bgCard}>
-          <Text style={{ fontSize: 10 }}>⚔</Text>
+          <AppIcon name="cool:sword" size={10} color={t.interactive} />
         </DiamondIcon>
         <Text style={[styles.widgetTitle, { color: t.textPrimary }]}>
           Active Quests
