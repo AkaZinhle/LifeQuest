@@ -10,7 +10,7 @@ import Animated, {
   Layout,
 } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
-import { GlassPanel, DiamondIcon, GoldDivider } from '../ui';
+import { GlassPanel, DiamondIcon, GoldDivider, SwipeToDelete } from '../ui';
 import type TodoList from '../../db/models/TodoList';
 import type { CreateListParams } from '../../hooks/useTodos';
 import {
@@ -152,13 +152,13 @@ function ListRow({
   list,
   isActive,
   onPress,
-  onLongPress,
+  onDelete,
   completion,
 }: {
   list:        TodoList;
   isActive:    boolean;
   onPress:     () => void;
-  onLongPress: () => void;
+  onDelete:    (id: string) => void;
   completion?: { done: number; total: number };
 }) {
   const t          = useTheme();
@@ -177,63 +177,69 @@ function ListRow({
 
   return (
     <Animated.View style={animStyle} layout={Layout.springify()}>
-      <TouchableOpacity
-        onPress={onPress}
-        onLongPress={onLongPress}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        activeOpacity={1}
+      <SwipeToDelete
+        confirmTitle={`Delete "${list.name}"?`}
+        confirmMessage="Are you sure you want to delete this list and all its quests? This action cannot be undone."
+        onDelete={() => onDelete(list.id)}
+        radius={RADIUS.md}
       >
-        <View
-          style={[
-            styles.listRow,
-            {
-              backgroundColor: isActive ? `${list.colorHex}18` : 'transparent',
-              borderLeftWidth:  isActive ? 3 : 0,
-              borderLeftColor:  list.colorHex,
-            },
-          ]}
+        <TouchableOpacity
+          onPress={onPress}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          activeOpacity={1}
         >
-          {/* Icon diamond */}
-          <DiamondIcon size="sm" color={isActive ? list.colorHex : t.bgCard}>
-            <Text style={{ fontSize: 9 }}>{list.icon}</Text>
-          </DiamondIcon>
+          <View
+            style={[
+              styles.listRow,
+              {
+                backgroundColor: isActive ? `${list.colorHex}18` : 'transparent',
+                borderLeftWidth:  isActive ? 3 : 0,
+                borderLeftColor:  list.colorHex,
+              },
+            ]}
+          >
+            {/* Icon diamond */}
+            <DiamondIcon size="sm" color={isActive ? list.colorHex : t.bgCard}>
+              <Text style={{ fontSize: 9 }}>{list.icon}</Text>
+            </DiamondIcon>
 
-          {/* Name + progress */}
-          <View style={styles.listRowContent}>
-            <Text
-              style={[
-                styles.listName,
-                {
-                  color:      isActive ? list.colorHex : t.textSecondary,
-                  fontFamily: isActive ? FONTS.bodySemiBold : FONTS.body,
-                },
-              ]}
-              numberOfLines={1}
-            >
-              {list.name}
-            </Text>
-            {completion && completion.total > 0 && (
-              <View style={styles.miniProgressWrap}>
-                <View style={[styles.miniTrack, { backgroundColor: t.bgCard }]}>
-                  <View
-                    style={[
-                      styles.miniFill,
-                      {
-                        width:           `${progress * 100}%`,
-                        backgroundColor: list.colorHex,
-                      },
-                    ]}
-                  />
+            {/* Name + progress */}
+            <View style={styles.listRowContent}>
+              <Text
+                style={[
+                  styles.listName,
+                  {
+                    color:      isActive ? list.colorHex : t.textSecondary,
+                    fontFamily: isActive ? FONTS.bodySemiBold : FONTS.body,
+                  },
+                ]}
+                numberOfLines={1}
+              >
+                {list.name}
+              </Text>
+              {completion && completion.total > 0 && (
+                <View style={styles.miniProgressWrap}>
+                  <View style={[styles.miniTrack, { backgroundColor: t.bgCard }]}>
+                    <View
+                      style={[
+                        styles.miniFill,
+                        {
+                          width:           `${progress * 100}%`,
+                          backgroundColor: list.colorHex,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={[styles.miniCount, { color: t.textMuted }]}>
+                    {completion.done}/{completion.total}
+                  </Text>
                 </View>
-                <Text style={[styles.miniCount, { color: t.textMuted }]}>
-                  {completion.done}/{completion.total}
-                </Text>
-              </View>
-            )}
+              )}
+            </View>
           </View>
-        </View>
-      </TouchableOpacity>
+        </TouchableOpacity>
+      </SwipeToDelete>
     </Animated.View>
   );
 }
@@ -250,18 +256,6 @@ export function TodoListPanel({
 }: TodoListPanelProps) {
   const t                   = useTheme();
   const [newListOpen, setNewListOpen] = useState(false);
-
-  const handleLongPress = useCallback((list: TodoList) => {
-    Alert.alert(
-      list.name,
-      'What would you like to do?',
-      [
-        { text: 'Rename',  onPress: () => { /* future: inline rename */ } },
-        { text: 'Delete',  style: 'destructive', onPress: () => onDeleteList(list.id) },
-        { text: 'Cancel',  style: 'cancel' },
-      ]
-    );
-  }, [onDeleteList]);
 
   return (
     <View style={[styles.panel, { backgroundColor: t.bgPanel, borderRightColor: t.bgPanelBorder }]}>
@@ -287,7 +281,7 @@ export function TodoListPanel({
             list={item}
             isActive={item.id === activeListId}
             onPress={() => onSelectList(item.id)}
-            onLongPress={() => handleLongPress(item)}
+            onDelete={onDeleteList}
             completion={completionMap[item.id]}
           />
         )}

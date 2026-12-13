@@ -11,6 +11,7 @@ import Animated, {
 import { useTheme } from '../../store/useThemeStore';
 import { useHabitStore } from '../../store/useHabitStore';
 import { XPParticles, XPLabel } from '../particles';
+import { SwipeToDelete } from '../ui';
 import { DotMatrix } from './DotMatrix';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS, SHADOW, DURATION,
@@ -26,7 +27,8 @@ interface HabitRowProps {
   dots:         boolean[];   // 30-day history
   onLog:        (habitId: string, value: number) => Promise<LogResult>;
   onToggle:     (habitId: string) => Promise<LogResult | null>;
-  onLongPress:  (habit: Habit) => void;
+  onPress:      (habit: Habit) => void;
+  onDelete:     (habitId: string) => void;
 }
 
 // ─── Timer display helper ─────────────────────────────────────────────────────
@@ -64,7 +66,7 @@ function ProgressFill({ ratio, color }: { ratio: number; color: string }) {
 
 // ─── HabitRow ─────────────────────────────────────────────────────────────────
 export function HabitRow({
-  habit, todayLog, dots, onLog, onToggle, onLongPress,
+  habit, todayLog, dots, onLog, onToggle, onPress, onDelete,
 }: HabitRowProps) {
   const t = useTheme();
 
@@ -185,164 +187,171 @@ export function HabitRow({
         />
       )}
 
-      <View
-        ref={rowRef}
-        style={[
-          styles.row,
-          {
-            backgroundColor: t.bgCard,
-            borderColor:     isCompleted ? habit.colorHex : t.bgPanelBorder,
-            borderLeftColor: habit.colorHex,
-          },
-          SHADOW.sm,
-        ]}
+      <SwipeToDelete
+        confirmTitle={`Delete "${habit.name}"?`}
+        confirmMessage="Are you sure you want to delete this habit and all its history? This action cannot be undone."
+        onDelete={() => onDelete(habit.id)}
+        radius={RADIUS.xl}
       >
-        {/* ── Progress fill (background) ─────────────────────────────────── */}
-        <ProgressFill ratio={progressRatio} color={habit.colorHex} />
-
-        <TouchableOpacity
-          onPressIn={onPressIn}
-          onPressOut={onPressOut}
-          onLongPress={() => onLongPress(habit)}
-          activeOpacity={0.95}
-          style={styles.rowInner}
+        <View
+          ref={rowRef}
+          style={[
+            styles.row,
+            {
+              backgroundColor: t.bgCard,
+              borderColor:     isCompleted ? habit.colorHex : t.bgPanelBorder,
+              borderLeftColor: habit.colorHex,
+            },
+            SHADOW.sm,
+          ]}
         >
-          {/* Icon + name */}
-          <View style={styles.labelGroup}>
-            <Text style={styles.icon}>{habit.icon}</Text>
-            <View style={styles.nameGroup}>
-              <Text
-                style={[styles.name, { color: isCompleted ? t.textMuted : t.textPrimary }]}
-                numberOfLines={1}
-              >
-                {habit.name}
-              </Text>
+          {/* ── Progress fill (background) ─────────────────────────────────── */}
+          <ProgressFill ratio={progressRatio} color={habit.colorHex} />
 
-              {/* Streak badge */}
-              {habit.currentStreak > 0 && (
-                <View style={[styles.streakBadge, { backgroundColor: `${habit.colorHex}22` }]}>
-                  <Text style={[styles.streakText, { color: habit.colorHex }]}>
-                    🔥 {habit.currentStreak}d
+          <TouchableOpacity
+            onPressIn={onPressIn}
+            onPressOut={onPressOut}
+            onPress={() => onPress(habit)}
+            activeOpacity={0.95}
+            style={styles.rowInner}
+          >
+            {/* Icon + name */}
+            <View style={styles.labelGroup}>
+              <Text style={styles.icon}>{habit.icon}</Text>
+              <View style={styles.nameGroup}>
+                <Text
+                  style={[styles.name, { color: isCompleted ? t.textMuted : t.textPrimary }]}
+                  numberOfLines={1}
+                >
+                  {habit.name}
+                </Text>
+
+                {/* Streak badge */}
+                {habit.currentStreak > 0 && (
+                  <View style={[styles.streakBadge, { backgroundColor: `${habit.colorHex}22` }]}>
+                    <Text style={[styles.streakText, { color: habit.colorHex }]}>
+                      🔥 {habit.currentStreak}d
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </View>
+
+            {/* Right-side control */}
+            <View style={styles.control}>
+              {habit.type === 'boolean' && (
+                <TouchableOpacity
+                  onPress={handleBooleanTap}
+                  style={[
+                    styles.boolCheck,
+                    {
+                      backgroundColor: isCompleted ? habit.colorHex : 'transparent',
+                      borderColor:     habit.colorHex,
+                    },
+                  ]}
+                >
+                  {isCompleted && (
+                    <Text style={{ color: '#1A1628', fontSize: 14, fontFamily: FONTS.bodyBold }}>
+                      ✓
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              )}
+
+              {habit.type === 'numeric' && (
+                <View style={styles.numericStepperRow}>
+                  {todayValue > 0 && (
+                    <TouchableOpacity
+                      onPress={() => handleNumericDecrement(1)}
+                      style={[styles.stepBtn, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Text style={[styles.stepBtnText, { color: t.textMuted }]}>−</Text>
+                    </TouchableOpacity>
+                  )}
+
+                  <TouchableOpacity
+                    onPress={() => handleNumericIncrement(1)}
+                    activeOpacity={0.7}
+                    style={[
+                      styles.numericValueBadge,
+                      {
+                        borderColor:     isCompleted ? habit.colorHex : t.bgPanelBorder,
+                        backgroundColor: isCompleted ? `${habit.colorHex}22` : t.bgCard,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.numericValue, { color: isCompleted ? habit.colorHex : t.textPrimary }]}>
+                      {todayValue}
+                      <Text style={[styles.numericTarget, { color: t.textMuted }]}>
+                        /{habit.targetValue}
+                      </Text>
+                    </Text>
+                    {habit.unitLabel ? (
+                      <Text style={[styles.unitLabel, { color: isCompleted ? habit.colorHex : t.textMuted }]} numberOfLines={1}>
+                        {habit.unitLabel}
+                      </Text>
+                    ) : null}
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={() => handleNumericIncrement(1)}
+                    style={[
+                      styles.stepBtn,
+                      styles.stepBtnAdd,
+                      {
+                        borderColor:     habit.colorHex,
+                        backgroundColor: isCompleted ? habit.colorHex : `${habit.colorHex}22`,
+                      },
+                    ]}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Text style={[styles.stepBtnText, { color: isCompleted ? '#1A1628' : habit.colorHex }]}>
+                      {isCompleted ? '✓' : '+'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {habit.type === 'timer' && (
+                <View style={styles.timerControl}>
+                  <Text style={[styles.timerDisplay, { color: isRunning ? habit.colorHex : t.textSecondary }]}>
+                    {formatTime(elapsedMs)}
                   </Text>
+                  <View style={styles.timerBtns}>
+                    <TouchableOpacity
+                      onPress={handleTimerToggle}
+                      style={[styles.timerBtn, { borderColor: habit.colorHex }]}
+                    >
+                      <Text style={{ color: habit.colorHex, fontSize: 12 }}>
+                        {isRunning ? '⏸' : '▶'}
+                      </Text>
+                    </TouchableOpacity>
+                    {elapsedSec > 0 && (
+                      <TouchableOpacity
+                        onPress={handleTimerComplete}
+                        style={[styles.timerBtn, { borderColor: t.accentGreen, marginLeft: 4 }]}
+                      >
+                        <Text style={{ color: t.accentGreen, fontSize: 12 }}>✓</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
                 </View>
               )}
             </View>
+          </TouchableOpacity>
+
+          {/* Dot matrix history strip */}
+          <View style={styles.dotRow}>
+            <DotMatrix
+              dots={dots}
+              color={habit.colorHex}
+              dotSize={6}
+              gap={3}
+            />
           </View>
-
-          {/* Right-side control */}
-          <View style={styles.control}>
-            {habit.type === 'boolean' && (
-              <TouchableOpacity
-                onPress={handleBooleanTap}
-                style={[
-                  styles.boolCheck,
-                  {
-                    backgroundColor: isCompleted ? habit.colorHex : 'transparent',
-                    borderColor:     habit.colorHex,
-                  },
-                ]}
-              >
-                {isCompleted && (
-                  <Text style={{ color: '#1A1628', fontSize: 14, fontFamily: FONTS.bodyBold }}>
-                    ✓
-                  </Text>
-                )}
-              </TouchableOpacity>
-            )}
-
-            {habit.type === 'numeric' && (
-              <View style={styles.numericStepperRow}>
-                {todayValue > 0 && (
-                  <TouchableOpacity
-                    onPress={() => handleNumericDecrement(1)}
-                    style={[styles.stepBtn, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Text style={[styles.stepBtnText, { color: t.textMuted }]}>−</Text>
-                  </TouchableOpacity>
-                )}
-
-                <TouchableOpacity
-                  onPress={() => handleNumericIncrement(1)}
-                  activeOpacity={0.7}
-                  style={[
-                    styles.numericValueBadge,
-                    {
-                      borderColor:     isCompleted ? habit.colorHex : t.bgPanelBorder,
-                      backgroundColor: isCompleted ? `${habit.colorHex}22` : t.bgCard,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.numericValue, { color: isCompleted ? habit.colorHex : t.textPrimary }]}>
-                    {todayValue}
-                    <Text style={[styles.numericTarget, { color: t.textMuted }]}>
-                      /{habit.targetValue}
-                    </Text>
-                  </Text>
-                  {habit.unitLabel ? (
-                    <Text style={[styles.unitLabel, { color: isCompleted ? habit.colorHex : t.textMuted }]} numberOfLines={1}>
-                      {habit.unitLabel}
-                    </Text>
-                  ) : null}
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => handleNumericIncrement(1)}
-                  style={[
-                    styles.stepBtn,
-                    styles.stepBtnAdd,
-                    {
-                      borderColor:     habit.colorHex,
-                      backgroundColor: isCompleted ? habit.colorHex : `${habit.colorHex}22`,
-                    },
-                  ]}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Text style={[styles.stepBtnText, { color: isCompleted ? '#1A1628' : habit.colorHex }]}>
-                    {isCompleted ? '✓' : '+'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {habit.type === 'timer' && (
-              <View style={styles.timerControl}>
-                <Text style={[styles.timerDisplay, { color: isRunning ? habit.colorHex : t.textSecondary }]}>
-                  {formatTime(elapsedMs)}
-                </Text>
-                <View style={styles.timerBtns}>
-                  <TouchableOpacity
-                    onPress={handleTimerToggle}
-                    style={[styles.timerBtn, { borderColor: habit.colorHex }]}
-                  >
-                    <Text style={{ color: habit.colorHex, fontSize: 12 }}>
-                      {isRunning ? '⏸' : '▶'}
-                    </Text>
-                  </TouchableOpacity>
-                  {elapsedSec > 0 && (
-                    <TouchableOpacity
-                      onPress={handleTimerComplete}
-                      style={[styles.timerBtn, { borderColor: t.accentGreen, marginLeft: 4 }]}
-                    >
-                      <Text style={{ color: t.accentGreen, fontSize: 12 }}>✓</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              </View>
-            )}
-          </View>
-        </TouchableOpacity>
-
-        {/* Dot matrix history strip */}
-        <View style={styles.dotRow}>
-          <DotMatrix
-            dots={dots}
-            color={habit.colorHex}
-            dotSize={6}
-            gap={3}
-          />
         </View>
-      </View>
+      </SwipeToDelete>
     </Animated.View>
   );
 }

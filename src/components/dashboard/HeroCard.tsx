@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  View, Text, TouchableOpacity, StyleSheet,
+  View, Text, TouchableOpacity, StyleSheet, Image,
 } from 'react-native';
 import Animated, {
   useSharedValue, useAnimatedStyle, withSpring,
@@ -9,7 +9,6 @@ import Animated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../store/useThemeStore';
 import { useUserStore } from '../../store/useUserStore';
-import { PixelAvatar } from '../avatar/PixelAvatar';
 import { XPBar, CoinBadge } from '../ui';
 import { rankForLevel } from '../../constants/xpTable';
 import {
@@ -23,12 +22,13 @@ interface HeroCardProps {
 }
 
 export function HeroCard({ onAvatarPress }: HeroCardProps) {
-  const t           = useTheme();
-  const displayName = useUserStore((s) => s.displayName);
-  const level       = useUserStore((s) => s.level);
-  const xpTotal     = useUserStore((s) => s.xpTotal);
-  const coins       = useUserStore((s) => s.coins);
-  const rank        = rankForLevel(level);
+  const t               = useTheme();
+  const displayName     = useUserStore((s) => s.displayName);
+  const profilePhotoUri = useUserStore((s) => s.profilePhotoUri);
+  const level           = useUserStore((s) => s.level);
+  const xpTotal         = useUserStore((s) => s.xpTotal);
+  const coins           = useUserStore((s) => s.coins);
+  const rank            = rankForLevel(level);
 
   // Greeting based on time of day
   const hour     = new Date().getHours();
@@ -71,8 +71,8 @@ export function HeroCard({ onAvatarPress }: HeroCardProps) {
           </Text>
 
           {/* Name */}
-          <Text style={[styles.heroName, { color: t.textPrimary }]}>
-            {displayName}
+          <Text style={[styles.heroName, { color: t.textPrimary }]} numberOfLines={1}>
+            {displayName || 'Hero'}
           </Text>
 
           {/* Rank badge */}
@@ -104,20 +104,42 @@ export function HeroCard({ onAvatarPress }: HeroCardProps) {
           </View>
         </View>
 
-        {/* Right: avatar */}
+        {/* Right: Profile Picture Frame */}
         <Animated.View style={avatarStyle}>
           <TouchableOpacity
             onPressIn={handleAvatarPressIn}
             onPressOut={handleAvatarPressOut}
             onPress={onAvatarPress}
-            activeOpacity={1}
+            activeOpacity={0.9}
+            style={[
+              styles.profileFrame,
+              {
+                borderColor: rank.color,
+                shadowColor: rank.color,
+              },
+            ]}
           >
-            <PixelAvatar
-              size="lg"
-              showRing
-              ringColor={rank.color}
-              animated
-            />
+            {profilePhotoUri ? (
+              <Image
+                source={{ uri: profilePhotoUri }}
+                style={styles.profilePhoto}
+                resizeMode="cover"
+              />
+            ) : (
+              <LinearGradient
+                colors={[`${rank.color}35`, `${rank.color}15`]}
+                style={styles.profilePlaceholder}
+              >
+                <Text style={[styles.profileInitials, { color: rank.color }]}>
+                  {displayName ? displayName.charAt(0).toUpperCase() : '⚔'}
+                </Text>
+              </LinearGradient>
+            )}
+
+            {/* Camera / Edit Badge */}
+            <View style={[styles.photoBadge, { backgroundColor: rank.color }]}>
+              <Text style={{ fontSize: 10, color: '#1A1628' }}>📷</Text>
+            </View>
           </TouchableOpacity>
         </Animated.View>
       </View>
@@ -168,4 +190,49 @@ const styles = StyleSheet.create({
   stat:        { gap: 1 },
   statVal:     { fontFamily: FONTS.monoBold, fontSize: FONT_SIZE.sm },
   statLbl:     { fontFamily: FONTS.body, fontSize: 9 },
+
+  // Profile Picture Frame
+  profileFrame: {
+    width:          88,
+    height:         88,
+    borderRadius:   44,
+    borderWidth:    2.5,
+    position:       'relative',
+    justifyContent: 'center',
+    alignItems:     'center',
+    overflow:       'visible',
+    shadowOffset:   { width: 0, height: 0 },
+    shadowOpacity:  0.8,
+    shadowRadius:   10,
+    elevation:      6,
+  },
+  profilePhoto: {
+    width:        80,
+    height:       80,
+    borderRadius: 40,
+  },
+  profilePlaceholder: {
+    width:          80,
+    height:         80,
+    borderRadius:   40,
+    alignItems:     'center',
+    justifyContent: 'center',
+  },
+  profileInitials: {
+    fontFamily: FONTS.displayBold,
+    fontSize:   32,
+  },
+  photoBadge: {
+    position:        'absolute',
+    bottom:          -2,
+    right:           -2,
+    width:           24,
+    height:          24,
+    borderRadius:    12,
+    alignItems:      'center',
+    justifyContent:  'center',
+    borderWidth:     1.5,
+    borderColor:     '#1A1628',
+  },
 });
+

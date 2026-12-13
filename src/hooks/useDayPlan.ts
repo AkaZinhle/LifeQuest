@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Q } from '@nozbe/watermelondb';
 import { database, collections } from '../db';
 import { useUserStore } from '../store/useUserStore';
+import { useHabitStore } from '../store/useHabitStore';
 import { useDayPlanStore } from '../store/useDayPlanStore';
 import { snapMinutes } from '../utils/timelineLayout';
 import { INBOX_START_TIME } from '../db/models/DayPlanEvent';
@@ -130,10 +131,74 @@ export function useDayPlan(): UseDayPlanReturn {
 
     await database.write(async () => {
       await ev.update((e) => { e.isCompleted = true; });
+
+      // If linked to a Quest / Todo:
+      if (ev.todoId && !ev.todoId.startsWith('habit:')) {
+        try {
+          const todo = await collections.todos.find(ev.todoId);
+          await todo.update((t) => {
+            t.isCompleted      = true;
+            t.lastInteractedAt = new Date();
+          });
+          const subtasks = await collections.todos
+            .query(Q.where('parent_todo_id', todo.id))
+            .fetch();
+          for (const sub of subtasks) {
+            await sub.update((s) => { s.isCompleted = true; });
+          }
+        } catch {
+          // Todo might have been deleted
+        }
+      }
+
+      // If linked to a Habit:
+      if (ev.todoId && ev.todoId.startsWith('habit:')) {
+        const habitId = ev.todoId.replace('habit:', '');
+        try {
+          const habit = await collections.habits.find(habitId);
+          const existingLogs = await collections.habitLogs
+            .query(
+              Q.where('habit_id', habitId),
+              Q.where('log_date', ev.eventDate),
+            )
+            .fetch();
+
+          if (existingLogs.length > 0) {
+            await existingLogs[0].update((l) => {
+              l.value      = Math.max(l.value, habit.targetValue);
+              l.isComplete = true;
+            });
+          } else {
+            await collections.habitLogs.create((l) => {
+              l.habitId    = habitId;
+              l.logDate    = ev.eventDate;
+              l.value      = habit.targetValue;
+              l.isComplete = true;
+            });
+          }
+
+          const completedLogs = await collections.habitLogs
+            .query(
+              Q.where('habit_id', habitId),
+              Q.where('is_complete', true),
+              Q.sortBy('log_date', Q.asc),
+            )
+            .fetch();
+          const completedDates = completedLogs.map((l) => l.logDate);
+          await habit.recalculateStreaks(completedDates);
+        } catch {
+          // Habit might have been deleted
+        }
+      }
     });
 
+    if (ev.todoId?.startsWith('habit:')) {
+      const habitId = ev.todoId.replace('habit:', '');
+      useHabitStore.getState().markCompleted(habitId);
+    }
+
     const xpAmount = 20;  // Day plan events give a flat XP reward
-    const result   = await grantXP({
+    await grantXP({
       xpAmount,
       sourceType:  'dayplan',
       sourceId:    id,
@@ -144,10 +209,62 @@ export function useDayPlan(): UseDayPlanReturn {
   }, [grantXP]);
 
   const uncompleteEvent = useCallback(async (id: string) => {
+    const ev = await collections.dayPlanEvents.find(id);
+
     await database.write(async () => {
-      const ev = await collections.dayPlanEvents.find(id);
       await ev.update((e) => { e.isCompleted = false; });
+
+      // If linked to a Quest / Todo:
+      if (ev.todoId && !ev.todoId.startsWith('habit:')) {
+        try {
+          const todo = await collections.todos.find(ev.todoId);
+          await todo.update((t) => {
+            t.isCompleted      = false;
+            t.lastInteractedAt = new Date();
+          });
+        } catch {
+          // Todo might have been deleted
+        }
+      }
+
+      // If linked to a Habit:
+      if (ev.todoId && ev.todoId.startsWith('habit:')) {
+        const habitId = ev.todoId.replace('habit:', '');
+        try {
+          const habit = await collections.habits.find(habitId);
+          const existingLogs = await collections.habitLogs
+            .query(
+              Q.where('habit_id', habitId),
+              Q.where('log_date', ev.eventDate),
+            )
+            .fetch();
+
+          if (existingLogs.length > 0) {
+            await existingLogs[0].update((l) => {
+              l.value      = 0;
+              l.isComplete = false;
+            });
+          }
+
+          const completedLogs = await collections.habitLogs
+            .query(
+              Q.where('habit_id', habitId),
+              Q.where('is_complete', true),
+              Q.sortBy('log_date', Q.asc),
+            )
+            .fetch();
+          const completedDates = completedLogs.map((l) => l.logDate);
+          await habit.recalculateStreaks(completedDates);
+        } catch {
+          // Habit might have been deleted
+        }
+      }
     });
+
+    if (ev.todoId?.startsWith('habit:')) {
+      const habitId = ev.todoId.replace('habit:', '');
+      useHabitStore.getState().unmarkCompleted(habitId);
+    }
   }, []);
 
   const scheduleEvent = useCallback(async (id: string, startTime: number) => {

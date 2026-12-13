@@ -34,14 +34,14 @@ export function HabitsScreen() {
   const allDoneToday   = totalActive > 0 && completedToday === totalActive;
 
   // ── Handlers ────────────────────────────────────────────────────────────────
-  const handleLongPress = useCallback((habit: Habit) => {
-    Alert.alert(habit.name, 'What would you like to do?', [
-      { text: 'Edit',    onPress: () => { setEditingHabit(habit); setFormOpen(true); } },
-      { text: 'Archive', onPress: () => archiveHabit(habit.id) },
-      { text: 'Delete',  style: 'destructive', onPress: () => deleteHabit(habit.id) },
-      { text: 'Cancel',  style: 'cancel' },
-    ]);
-  }, [archiveHabit, deleteHabit]);
+  const handleEditHabit = useCallback((habit: Habit) => {
+    setEditingHabit(habit);
+    setFormOpen(true);
+  }, []);
+
+  const handleDeleteHabit = useCallback(async (habitId: string) => {
+    await deleteHabit(habitId);
+  }, [deleteHabit]);
 
   const handleSave = useCallback(async (params: CreateHabitParams) => {
     if (editingHabit) {
@@ -135,7 +135,8 @@ export function HabitsScreen() {
             dots={historyDots[habit.id] ?? Array(30).fill(false)}
             onLog={logHabit}
             onToggle={toggleHabit}
-            onLongPress={handleLongPress}
+            onPress={handleEditHabit}
+            onDelete={handleDeleteHabit}
           />
         ))}
 

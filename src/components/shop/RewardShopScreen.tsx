@@ -20,25 +20,22 @@ import type { CreateItemParams } from '../../hooks/useShop';
 
 // ─── Starter rewards ──────────────────────────────────────────────────────────
 /**
- * Seeded on first shop open if the user has no items yet.
- * These are opinionated but universally relatable defaults.
+ * Seeded on first shop open if the user has no items yet (2 starters, leaves 3rd slot free).
  */
 const STARTER_REWARDS: CreateItemParams[] = [
   { name: '1 Hour Gaming',     icon: '🎮', description: 'Guilt-free session',    coinCost: 150 },
   { name: 'Coffee Shop Visit', icon: '☕', description: 'Treat yourself',         coinCost: 100 },
-  { name: 'Takeout Night',     icon: '🍕', description: 'Skip cooking tonight',   coinCost: 200 },
-  { name: 'Long Bath / Spa',   icon: '🛁', description: 'Full relaxation mode',   coinCost: 120 },
-  { name: 'Guilt-free Nap',    icon: '😴', description: 'Recharge completely',    coinCost: 80  },
-  { name: 'Movie Night',       icon: '🎬', description: 'Pick whatever you want', coinCost: 130 },
 ];
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 export function RewardShopScreen() {
-  const t      = useTheme();
-  const coins  = useUserStore((s) => s.coins);
+  const t          = useTheme();
+  const coins      = useUserStore((s) => s.coins);
+  const userLevel  = useUserStore((s) => s.level);
 
   const {
     items, purchases, loading,
+    maxSlots, availableSlots, nextSlotAtLevel, canAddReward,
     createItem, updateItem, archiveItem, deleteItem,
     purchaseItem, totalSpent, recentPurchases,
   } = useShop();
@@ -76,14 +73,27 @@ export function RewardShopScreen() {
   }, [items]);
 
   // ── Handlers ────────────────────────────────────────────────────────────────
-  const handleLongPress = useCallback((item: ShopItem) => {
-    Alert.alert(item.name, '', [
-      { text: 'Edit',    onPress: () => { setEditingItem(item); setFormOpen(true); } },
-      { text: 'Archive', onPress: () => archiveItem(item.id) },
-      { text: 'Delete',  style: 'destructive', onPress: () => deleteItem(item.id) },
-      { text: 'Cancel',  style: 'cancel' },
-    ]);
-  }, [archiveItem, deleteItem]);
+  const handleEdit = useCallback((item: ShopItem) => {
+    setEditingItem(item);
+    setFormOpen(true);
+  }, []);
+
+  const handleDelete = useCallback(async (id: string) => {
+    await deleteItem(id);
+  }, [deleteItem]);
+
+  const handleOpenAdd = useCallback(() => {
+    if (!canAddReward) {
+      Alert.alert(
+        'Reward Slots Full',
+        `You have used all ${maxSlots} reward slots.\n\nLevel up to Level ${nextSlotAtLevel} to unlock slot #${maxSlots + 1} (starts with 3, +1 slot every 10 levels), or swipe left on an existing reward to delete it.`,
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+    setEditingItem(null);
+    setFormOpen(true);
+  }, [canAddReward, maxSlots, nextSlotAtLevel]);
 
   const handleSave = useCallback(async (params: CreateItemParams) => {
     if (editingItem) {
@@ -125,7 +135,7 @@ export function RewardShopScreen() {
               REWARD SHOP
             </Text>
             <Text style={[styles.headerSub, { color: t.textMuted }]}>
-              Spend your hard-earned coins on real-life rewards
+              Create & redeem your own custom real-life rewards
             </Text>
           </View>
           {/* History button */}
@@ -139,7 +149,7 @@ export function RewardShopScreen() {
 
         <GoldDivider margin={SPACING[3]} />
 
-        {/* Balance row */}
+        {/* Balance & Slots row */}
         <View style={styles.balanceRow}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.balanceLabel, { color: t.textMuted }]}>YOUR BALANCE</Text>
@@ -152,15 +162,22 @@ export function RewardShopScreen() {
             </View>
           </View>
 
-          {/* Affordable count */}
-          <View style={[styles.affordableChip, { backgroundColor: `${t.accentGreen}18`, borderColor: t.accentGreen }]}>
-            <Text style={[styles.affordableNum, { color: t.accentGreen }]}>
-              {items.filter((i) => coins >= i.coinCost).length}
+          {/* Slots badge */}
+          <View style={[styles.slotsChip, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}>
+            <Text style={[styles.slotsNum, { color: canAddReward ? t.accentGold : t.textMuted }]}>
+              {items.length} / {maxSlots}
             </Text>
-            <Text style={[styles.affordableLabel, { color: t.accentGreen }]}>
-              available
+            <Text style={[styles.slotsLabel, { color: t.textMuted }]}>
+              slots used
             </Text>
           </View>
+        </View>
+
+        {/* Next slot progress hint */}
+        <View style={[styles.slotInfoBar, { borderTopColor: t.bgPanelBorder }]}>
+          <Text style={[styles.slotInfoText, { color: t.textMuted }]}>
+            ✨ Starts with 3 slots · Next slot unlocks at <Text style={{ color: t.accentGold, fontFamily: FONTS.bodySemiBold }}>Level {nextSlotAtLevel}</Text>
+          </Text>
         </View>
       </GlassPanel>
 
@@ -172,12 +189,48 @@ export function RewardShopScreen() {
           <ShopItemCard
             item={item}
             onPurchase={handlePurchase}
-            onLongPress={handleLongPress}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
             purchaseCount={purchaseCountMap[item.id] ?? 0}
           />
         )}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+        ListFooterComponent={
+          <View style={styles.footerSection}>
+            {/* Open slot card if available */}
+            {canAddReward && (
+              <TouchableOpacity
+                onPress={handleOpenAdd}
+                style={[styles.emptySlotCard, { borderColor: t.accentGold, backgroundColor: `${t.accentGold}08` }]}
+                activeOpacity={0.8}
+              >
+                <Text style={{ fontSize: 22 }}>＋</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.emptySlotTitle, { color: t.accentGold }]}>
+                    Add Custom Reward
+                  </Text>
+                  <Text style={[styles.emptySlotSub, { color: t.textMuted }]}>
+                    {availableSlots} open slot{availableSlots > 1 ? 's' : ''} available
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            )}
+
+            {/* Next locked slot teaser */}
+            <View style={[styles.lockedSlotCard, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}>
+              <Text style={{ fontSize: 18 }}>🔒</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.lockedSlotTitle, { color: t.textMuted }]}>
+                  Slot #{maxSlots + 1} Unlocks at Level {nextSlotAtLevel}
+                </Text>
+                <Text style={[styles.lockedSlotSub, { color: t.textMuted }]}>
+                  Keep completing quests & habits to level up! (Currently Lv.{userLevel})
+                </Text>
+              </View>
+            </View>
+          </View>
+        }
         ListEmptyComponent={
           !loading ? (
             <Animated.View entering={FadeIn} style={styles.emptyState}>
@@ -188,7 +241,7 @@ export function RewardShopScreen() {
                 No rewards yet
               </Text>
               <Text style={[styles.emptySubtitle, { color: t.textMuted }]}>
-                Add your own real-life rewards{'\n'}and spend your Quest Coins on them.
+                Add your own real-life rewards{'\n'}and set your own coin prices.
               </Text>
             </Animated.View>
           ) : null
@@ -197,7 +250,7 @@ export function RewardShopScreen() {
 
       {/* ── FAB ─────────────────────────────────────────────────────────── */}
       <TouchableOpacity
-        onPress={() => { setEditingItem(null); setFormOpen(true); }}
+        onPress={handleOpenAdd}
         style={[styles.fab, { backgroundColor: t.accentGold }]}
         activeOpacity={0.85}
       >
@@ -233,20 +286,77 @@ const styles = StyleSheet.create({
   headerSub:   { fontFamily: FONTS.body, fontSize: FONT_SIZE.xs, marginTop: 2 },
   historyBtn:  { width: 36, height: 36, borderRadius: RADIUS.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 
-  balanceRow: { flexDirection: 'row', alignItems: 'center' },
+  balanceRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING[3] },
   balanceLabel: { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs, letterSpacing: 1.5, textTransform: 'uppercase' },
   balanceValueRow: { flexDirection: 'row', alignItems: 'baseline', gap: SPACING[1], marginTop: 2 },
-  balanceValue: { fontFamily: FONTS.displayBold, fontSize: FONT_SIZE['3xl'] },
-  balanceSuffix: { fontFamily: FONTS.body, fontSize: FONT_SIZE.base },
-  affordableChip: {
-    borderWidth: 1, borderRadius: RADIUS.xl,
-    paddingHorizontal: SPACING[4], paddingVertical: SPACING[2],
-    alignItems: 'center',
+  balanceValue: { fontFamily: FONTS.displayBold, fontSize: FONT_SIZE['2xl'] },
+  balanceSuffix: { fontFamily: FONTS.body, fontSize: FONT_SIZE.sm },
+  slotsChip: {
+    borderWidth:       1,
+    borderRadius:      RADIUS.xl,
+    paddingHorizontal: SPACING[3],
+    paddingVertical:   SPACING[1.5],
+    alignItems:        'center',
+    minWidth:          80,
   },
-  affordableNum:   { fontFamily: FONTS.displayBold, fontSize: FONT_SIZE['2xl'] },
-  affordableLabel: { fontFamily: FONTS.body, fontSize: FONT_SIZE.xs, marginTop: 1 },
+  slotsNum:   { fontFamily: FONTS.displayBold, fontSize: FONT_SIZE.lg },
+  slotsLabel: { fontFamily: FONTS.body, fontSize: FONT_SIZE.xs },
+
+  slotInfoBar: {
+    borderTopWidth: 1,
+    paddingTop:     SPACING[2],
+    marginTop:      SPACING[2],
+  },
+  slotInfoText: {
+    fontFamily: FONTS.body,
+    fontSize:   FONT_SIZE.xs,
+    textAlign:  'center',
+  },
 
   listContent: { padding: SPACING[4], paddingBottom: SPACING[20] },
+
+  footerSection: {
+    gap:       SPACING[2],
+    marginTop: SPACING[1],
+  },
+  emptySlotCard: {
+    flexDirection:     'row',
+    alignItems:        'center',
+    gap:               SPACING[3],
+    borderWidth:       1.5,
+    borderStyle:       'dashed',
+    borderRadius:      RADIUS.xl,
+    paddingHorizontal: SPACING[4],
+    paddingVertical:   SPACING[3],
+  },
+  emptySlotTitle: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize:   FONT_SIZE.base,
+  },
+  emptySlotSub: {
+    fontFamily: FONTS.body,
+    fontSize:   FONT_SIZE.xs,
+    marginTop:  1,
+  },
+  lockedSlotCard: {
+    flexDirection:     'row',
+    alignItems:        'center',
+    gap:               SPACING[3],
+    borderWidth:       1,
+    borderRadius:      RADIUS.xl,
+    paddingHorizontal: SPACING[4],
+    paddingVertical:   SPACING[3],
+    opacity:           0.6,
+  },
+  lockedSlotTitle: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize:   FONT_SIZE.sm,
+  },
+  lockedSlotSub: {
+    fontFamily: FONTS.body,
+    fontSize:   FONT_SIZE.xs,
+    marginTop:  1,
+  },
 
   emptyState: { alignItems: 'center', paddingTop: SPACING[12], gap: SPACING[4] },
   emptyTitle: { fontFamily: FONTS.displayBold, fontSize: FONT_SIZE.xl, letterSpacing: 1 },

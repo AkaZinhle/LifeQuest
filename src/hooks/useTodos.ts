@@ -8,6 +8,13 @@ import type TodoList from '../db/models/TodoList';
 import type { TodoPriority } from '../db/models/Todo';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
+export interface DayPlanLinkParams {
+  addToDay:        boolean;
+  date?:           string;   // YYYY-MM-DD
+  startTime?:      number;   // minutes from midnight or -1
+  durationMinutes?: number;
+}
+
 export interface CreateTodoParams {
   listId:          string;
   title:           string;
@@ -17,6 +24,7 @@ export interface CreateTodoParams {
   reminderAt?:     Date | null;
   recurrenceRule?: string;
   parentTodoId?:   string;
+  dayPlan?:        DayPlanLinkParams;
 }
 
 export interface UpdateTodoParams {
@@ -27,6 +35,7 @@ export interface UpdateTodoParams {
   reminderAt?:     Date | null;
   recurrenceRule?: string;
   listId?:         string;
+  dayPlan?:        DayPlanLinkParams;
 }
 
 export interface CreateListParams {
@@ -34,6 +43,11 @@ export interface CreateListParams {
   colorHex?:           string;
   icon?:               string;
   backgroundPhotoUri?: string;
+}
+
+function dateToYmd(d?: Date | null): string {
+  const date = d ?? new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
@@ -162,7 +176,7 @@ export function useTodos(): UseTodosReturn {
   // ── Todo CRUD ──────────────────────────────────────────────────────────────
   const createTodo = useCallback(async (params: CreateTodoParams): Promise<Todo> => {
     const priority = params.priority ?? 'none';
-    return database.write(async () => {
+    const todo = await database.write(async () => {
       return collections.todos.create((t) => {
         t.listId          = params.listId;
         t.parentTodoId    = params.parentTodoId ?? '';
@@ -178,6 +192,33 @@ export function useTodos(): UseTodosReturn {
         t.isStaleDismissed = false;
       });
     });
+
+    if (params.dayPlan?.addToDay) {
+      const planDate = params.dayPlan.date || dateToYmd(params.dueDate);
+      const startTime = params.dayPlan.startTime ?? -1;
+      const duration = params.dayPlan.durationMinutes ?? 30;
+
+      let listColor = '#7C83FD';
+      try {
+        const list = await collections.todoLists.find(params.listId);
+        listColor = list.colorHex || listColor;
+      } catch {}
+
+      await database.write(async () => {
+        await collections.dayPlanEvents.create((e) => {
+          e.todoId          = todo.id;
+          e.title           = todo.title;
+          e.icon            = '⚔️';
+          e.colorHex        = listColor;
+          e.eventDate       = planDate;
+          e.startTime       = startTime;
+          e.durationMinutes = duration;
+          e.isCompleted     = false;
+        });
+      });
+    }
+
+    return todo;
   }, []);
 
   const updateTodo = useCallback(async (id: string, params: UpdateTodoParams) => {
@@ -196,6 +237,50 @@ export function useTodos(): UseTodosReturn {
         if (params.listId         !== undefined) t.listId         = params.listId;
         t.lastInteractedAt = new Date();
       });
+
+      // Update or create linked DayPlanEvent if dayPlan config passed
+      if (params.dayPlan) {
+        const linked = await collections.dayPlanEvents
+          .query(Q.where('todo_id', id))
+          .fetch();
+
+        if (params.dayPlan.addToDay) {
+          const planDate = params.dayPlan.date || dateToYmd(params.dueDate ?? todo.dueDate);
+          const startTime = params.dayPlan.startTime ?? -1;
+          const duration = params.dayPlan.durationMinutes ?? 30;
+
+          if (linked.length > 0) {
+            await linked[0].update((e) => {
+              e.title           = params.title ?? todo.title;
+              e.eventDate       = planDate;
+              e.startTime       = startTime;
+              e.durationMinutes = duration;
+            });
+          } else {
+            let listColor = '#7C83FD';
+            try {
+              const list = await collections.todoLists.find(todo.listId);
+              listColor = list.colorHex || listColor;
+            } catch {}
+
+            await collections.dayPlanEvents.create((e) => {
+              e.todoId          = id;
+              e.title           = params.title ?? todo.title;
+              e.icon            = '⚔️';
+              e.colorHex        = listColor;
+              e.eventDate       = planDate;
+              e.startTime       = startTime;
+              e.durationMinutes = duration;
+              e.isCompleted     = todo.isCompleted;
+            });
+          }
+        } else {
+          // Explicitly unselected "Add to Day Plan"
+          for (const ev of linked) {
+            await ev.destroyPermanently();
+          }
+        }
+      }
     });
   }, []);
 
@@ -214,6 +299,14 @@ export function useTodos(): UseTodosReturn {
         .fetch();
       for (const sub of subtasks) {
         await sub.update((s) => { s.isCompleted = true; });
+      }
+
+      // Also sync linked DayPlanEvents
+      const linkedDayEvents = await collections.dayPlanEvents
+        .query(Q.where('todo_id', id))
+        .fetch();
+      for (const ev of linkedDayEvents) {
+        await ev.update((e) => { e.isCompleted = true; });
       }
     });
 
@@ -234,6 +327,14 @@ export function useTodos(): UseTodosReturn {
         t.isCompleted      = false;
         t.lastInteractedAt = new Date();
       });
+
+      // Also uncomplete linked DayPlanEvents
+      const linkedDayEvents = await collections.dayPlanEvents
+        .query(Q.where('todo_id', id))
+        .fetch();
+      for (const ev of linkedDayEvents) {
+        await ev.update((e) => { e.isCompleted = false; });
+      }
     });
   }, []);
 

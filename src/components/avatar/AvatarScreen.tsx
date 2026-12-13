@@ -1,40 +1,83 @@
 import React, { useState } from 'react';
 import {
   View, Text, TouchableOpacity, ScrollView,
-  StyleSheet,
+  StyleSheet, Image, TextInput, Alert,
 } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import * as ImagePicker from 'expo-image-picker';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../store/useThemeStore';
 import { useUserStore } from '../../store/useUserStore';
-import { useAvatarStore } from '../../store/useAvatarStore';
-import { PixelAvatar } from './PixelAvatar';
-import { AvatarEditor } from './AvatarEditor';
 import { GlassPanel, GoldDivider, XPBar, CoinBadge, DiamondIcon } from '../ui';
-import { StreakBadge } from '../gamification/StreakBadge';
 import { rankForLevel } from '../../constants/xpTable';
-import { AVATAR_PARTS, STARTER_PART_IDS } from '../../constants/avatarParts';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS,
   LETTER_SPACING, SHADOW,
 } from '../../constants/theme';
 
 export function AvatarScreen() {
-  const t    = useTheme();
-  const rank = rankForLevel(useUserStore((s) => s.level));
+  const t               = useTheme();
+  const level           = useUserStore((s) => s.level);
+  const xpTotal         = useUserStore((s) => s.xpTotal);
+  const coins           = useUserStore((s) => s.coins);
+  const displayName     = useUserStore((s) => s.displayName);
+  const profilePhotoUri = useUserStore((s) => s.profilePhotoUri);
+  const updateProfile   = useUserStore((s) => s.updateProfile);
+  const setProfilePhoto = useUserStore((s) => s.setProfilePhoto);
 
-  const level       = useUserStore((s) => s.level);
-  const xpTotal     = useUserStore((s) => s.xpTotal);
-  const coins       = useUserStore((s) => s.coins);
-  const displayName = useUserStore((s) => s.displayName);
+  const rank = rankForLevel(level);
 
-  const unlockedParts = useAvatarStore((s) => s.unlockedParts);
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [nameInput,     setNameInput]     = useState(displayName);
 
-  const [editorOpen, setEditorOpen] = useState(false);
+  const handlePickPhoto = async () => {
+    Alert.alert('Profile Picture', 'Choose an option', [
+      {
+        text: 'Choose from Library',
+        onPress: async () => {
+          const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+          if (status !== 'granted') return;
+          const result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.85,
+          });
+          if (!result.canceled && result.assets[0]?.uri) {
+            await setProfilePhoto(result.assets[0].uri);
+          }
+        },
+      },
+      {
+        text: 'Take Photo',
+        onPress: async () => {
+          const { status } = await ImagePicker.requestCameraPermissionsAsync();
+          if (status !== 'granted') return;
+          const result = await ImagePicker.launchCameraAsync({
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.85,
+          });
+          if (!result.canceled && result.assets[0]?.uri) {
+            await setProfilePhoto(result.assets[0].uri);
+          }
+        },
+      },
+      ...(profilePhotoUri ? [{
+        text: 'Remove Photo',
+        style: 'destructive' as const,
+        onPress: () => setProfilePhoto(null),
+      }] : []),
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+  };
 
-  // ── Unlock stats ───────────────────────────────────────────────────────────
-  const totalParts    = AVATAR_PARTS.length;
-  const unlockedCount = unlockedParts.size;
-  const completionPct = Math.round((unlockedCount / totalParts) * 100);
+  const handleSaveName = async () => {
+    if (nameInput.trim()) {
+      await updateProfile({ displayName: nameInput.trim() });
+    }
+    setIsEditingName(false);
+  };
 
   return (
     <View style={[styles.root, { backgroundColor: t.bgPrimary }]}>
@@ -42,33 +85,78 @@ export function AvatarScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* ── Avatar display ───────────────────────────────────────────── */}
+        {/* ── Profile Picture & Name Section ───────────────────────────── */}
         <Animated.View entering={FadeIn.duration(300)} style={styles.avatarSection}>
-          {/* Glow orb behind avatar */}
+          {/* Glow orb */}
           <View style={[styles.glowOrb, { backgroundColor: rank.color }]} />
 
-          {/* Avatar */}
+          {/* Profile Picture Frame */}
           <TouchableOpacity
-            onPress={() => setEditorOpen(true)}
-            style={styles.avatarTap}
-            activeOpacity={0.9}
+            onPress={handlePickPhoto}
+            style={[
+              styles.profileFrame,
+              {
+                borderColor: rank.color,
+                shadowColor: rank.color,
+              },
+            ]}
+            activeOpacity={0.85}
           >
-            <PixelAvatar
-              size="xl"
-              animated
-              showRing
-              ringColor={rank.color}
-            />
-            {/* Edit badge */}
-            <View style={[styles.editBadge, { backgroundColor: t.accentGold }]}>
-              <Text style={[styles.editBadgeText, { color: '#1A1628' }]}>✏ Edit</Text>
+            {profilePhotoUri ? (
+              <Image
+                source={{ uri: profilePhotoUri }}
+                style={styles.profilePhoto}
+                resizeMode="cover"
+              />
+            ) : (
+              <LinearGradient
+                colors={[`${rank.color}35`, `${rank.color}15`]}
+                style={styles.profilePlaceholder}
+              >
+                <Text style={[styles.profileInitials, { color: rank.color }]}>
+                  {displayName ? displayName.charAt(0).toUpperCase() : '⚔'}
+                </Text>
+              </LinearGradient>
+            )}
+
+            {/* Change Photo Badge */}
+            <View style={[styles.photoBadge, { backgroundColor: rank.color }]}>
+              <Text style={{ fontSize: 12, color: '#1A1628' }}>📷</Text>
             </View>
           </TouchableOpacity>
 
-          {/* Name + rank */}
-          <Text style={[styles.displayName, { color: t.textPrimary }]}>
-            {displayName}
-          </Text>
+          {/* Hero Name / Edit Name */}
+          {isEditingName ? (
+            <View style={styles.nameEditRow}>
+              <TextInput
+                value={nameInput}
+                onChangeText={setNameInput}
+                style={[styles.nameTextInput, { color: t.textPrimary, borderColor: t.accentGold }]}
+                placeholder="Hero Name"
+                placeholderTextColor={t.textMuted}
+                autoFocus
+                maxLength={24}
+              />
+              <TouchableOpacity
+                onPress={handleSaveName}
+                style={[styles.saveNameBtn, { backgroundColor: t.accentGold }]}
+              >
+                <Text style={styles.saveNameBtnText}>Save</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              onPress={() => { setNameInput(displayName); setIsEditingName(true); }}
+              style={styles.nameDisplayRow}
+            >
+              <Text style={[styles.displayName, { color: t.textPrimary }]}>
+                {displayName || 'Hero'}
+              </Text>
+              <Text style={{ fontSize: 14, color: t.accentGold, marginLeft: 6 }}>✏️</Text>
+            </TouchableOpacity>
+          )}
+
+          {/* Rank Badge */}
           <View style={[styles.rankPill, { backgroundColor: `${rank.color}22`, borderColor: rank.color }]}>
             <Text style={{ fontSize: 14 }}>{rank.icon}</Text>
             <Text style={[styles.rankText, { color: rank.color }]}>
@@ -77,7 +165,7 @@ export function AvatarScreen() {
           </View>
         </Animated.View>
 
-        <GoldDivider animated margin={SPACING[2]} />
+        <GoldDivider animated margin={SPACING[3]} />
 
         {/* ── Stat cards ───────────────────────────────────────────────── */}
         <View style={styles.statsGrid}>
@@ -100,7 +188,7 @@ export function AvatarScreen() {
             <Text style={[styles.statVal, { color: t.accentGold }]}>
               {coins >= 1000 ? `${(coins / 1000).toFixed(1)}k` : coins}
             </Text>
-            <Text style={[styles.statLbl, { color: t.textMuted }]}>Coins</Text>
+            <Text style={[styles.statLbl, { color: t.textMuted }]}>Quest Coins</Text>
           </GlassPanel>
         </View>
 
@@ -109,53 +197,25 @@ export function AvatarScreen() {
           <XPBar />
         </GlassPanel>
 
-        {/* ── Wardrobe completion ───────────────────────────────────────── */}
-        <GlassPanel style={styles.wardrobeCard} padding={SPACING[4]}>
-          <View style={styles.wardrobeHeader}>
-            <DiamondIcon size="sm" color={t.accentGold}>
-              <Text style={{ fontSize: 9 }}>🎨</Text>
-            </DiamondIcon>
-            <Text style={[styles.wardrobeTitle, { color: t.textPrimary }]}>Wardrobe</Text>
-            <Text style={[styles.wardrobeCount, { color: t.accentGold }]}>
-              {unlockedCount}/{totalParts}
+        {/* Photo Hint */}
+        <TouchableOpacity
+          onPress={handlePickPhoto}
+          style={[styles.actionBox, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}
+        >
+          <Text style={{ fontSize: 18 }}>📸</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.actionBoxTitle, { color: t.textPrimary }]}>
+              Change Profile Picture
+            </Text>
+            <Text style={[styles.actionBoxSub, { color: t.textMuted }]}>
+              Tap to choose a custom photo from your device
             </Text>
           </View>
-          <GoldDivider margin={SPACING[2]} />
-
-          {/* Progress bar */}
-          <View style={[styles.wardrobeTrack, { backgroundColor: t.bgCard }]}>
-            <View
-              style={[
-                styles.wardrobeFill,
-                {
-                  width:           `${completionPct}%`,
-                  backgroundColor: t.accentGold,
-                },
-              ]}
-            />
-          </View>
-          <Text style={[styles.wardrobePct, { color: t.textMuted }]}>
-            {completionPct}% unlocked
-          </Text>
-
-          <TouchableOpacity
-            onPress={() => setEditorOpen(true)}
-            style={[styles.customiseBtn, { borderColor: t.accentGold }]}
-          >
-            <Text style={[styles.customiseBtnText, { color: t.accentGold }]}>
-              Open Wardrobe →
-            </Text>
-          </TouchableOpacity>
-        </GlassPanel>
+          <Text style={{ color: t.accentGold, fontSize: 18 }}>›</Text>
+        </TouchableOpacity>
 
         <View style={{ height: SPACING[12] }} />
       </ScrollView>
-
-      {/* Avatar editor modal */}
-      <AvatarEditor
-        visible={editorOpen}
-        onClose={() => setEditorOpen(false)}
-      />
     </View>
   );
 }
@@ -165,7 +225,7 @@ const styles = StyleSheet.create({
   root:    { flex: 1 },
   content: { padding: SPACING[4], alignItems: 'center' },
 
-  avatarSection: { alignItems: 'center', paddingTop: SPACING[6], gap: SPACING[3] },
+  avatarSection: { alignItems: 'center', paddingTop: SPACING[4], gap: SPACING[2.5], width: '100%' },
   glowOrb: {
     position:     'absolute',
     top:          0,
@@ -175,25 +235,83 @@ const styles = StyleSheet.create({
     opacity:      0.08,
     transform:    [{ scaleY: 0.5 }],
   },
-  avatarTap:     { position: 'relative' },
-  editBadge: {
-    position:         'absolute',
-    bottom:           -4,
-    right:            -4,
-    borderRadius:     RADIUS.full,
-    paddingHorizontal: SPACING[2],
-    paddingVertical:  2,
+  profileFrame: {
+    width:          110,
+    height:         110,
+    borderRadius:   55,
+    borderWidth:    3,
+    position:       'relative',
+    justifyContent: 'center',
+    alignItems:     'center',
+    overflow:       'visible',
+    shadowOffset:   { width: 0, height: 0 },
+    shadowOpacity:  0.8,
+    shadowRadius:   12,
+    elevation:      8,
+  },
+  profilePhoto: {
+    width:        100,
+    height:       100,
+    borderRadius: 50,
+  },
+  profilePlaceholder: {
+    width:          100,
+    height:         100,
+    borderRadius:   50,
+    alignItems:     'center',
+    justifyContent: 'center',
+  },
+  profileInitials: {
+    fontFamily: FONTS.displayBold,
+    fontSize:   44,
+  },
+  photoBadge: {
+    position:        'absolute',
+    bottom:          -2,
+    right:           -2,
+    width:           28,
+    height:          28,
+    borderRadius:    14,
+    alignItems:      'center',
+    justifyContent:  'center',
+    borderWidth:     1.5,
+    borderColor:     '#1A1628',
     ...SHADOW.gold,
   },
-  editBadgeText: {
-    fontFamily:  FONTS.bodySemiBold,
-    fontSize:    FONT_SIZE.xs,
-    letterSpacing: 0.5,
+  nameDisplayRow: {
+    flexDirection: 'row',
+    alignItems:    'center',
+    paddingVertical: SPACING[1],
   },
   displayName: {
     fontFamily:    FONTS.displayBold,
     fontSize:      FONT_SIZE['2xl'],
     letterSpacing: LETTER_SPACING.wide,
+  },
+  nameEditRow: {
+    flexDirection: 'row',
+    alignItems:    'center',
+    gap:           SPACING[2],
+  },
+  nameTextInput: {
+    fontFamily:   FONTS.bodySemiBold,
+    fontSize:     FONT_SIZE.lg,
+    borderWidth:  1,
+    borderRadius: RADIUS.lg,
+    paddingHorizontal: SPACING[3],
+    paddingVertical:   SPACING[1],
+    minWidth:     160,
+    textAlign:    'center',
+  },
+  saveNameBtn: {
+    borderRadius:      RADIUS.lg,
+    paddingHorizontal: SPACING[3],
+    paddingVertical:   SPACING[1.5],
+  },
+  saveNameBtnText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize:   FONT_SIZE.sm,
+    color:      '#1A1628',
   },
   rankPill: {
     flexDirection:    'row',
@@ -218,21 +336,24 @@ const styles = StyleSheet.create({
 
   xpPanel: { width: '100%', marginBottom: SPACING[3] },
 
-  wardrobeCard:   { width: '100%' },
-  wardrobeHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACING[2] },
-  wardrobeTitle:  { flex: 1, fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.base },
-  wardrobeCount:  { fontFamily: FONTS.monoBold, fontSize: FONT_SIZE.sm },
-  wardrobeTrack:  { height: 6, borderRadius: RADIUS.full, overflow: 'hidden' },
-  wardrobeFill:   { height: '100%', borderRadius: RADIUS.full },
-  wardrobePct:    { fontFamily: FONTS.body, fontSize: FONT_SIZE.xs, textAlign: 'right', marginTop: 4 },
-  customiseBtn: {
-    marginTop:    SPACING[3],
-    borderWidth:  1,
-    borderRadius: RADIUS.xl,
-    paddingVertical: SPACING[2],
-    alignItems:   'center',
+  actionBox: {
+    flexDirection:     'row',
+    alignItems:        'center',
+    gap:               SPACING[3],
+    width:             '100%',
+    padding:           SPACING[4],
+    borderRadius:      RADIUS.xl,
+    borderWidth:       1,
   },
-  customiseBtnText: { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.sm, letterSpacing: 0.5 },
+  actionBoxTitle: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize:   FONT_SIZE.base,
+  },
+  actionBoxSub: {
+    fontFamily: FONTS.body,
+    fontSize:   FONT_SIZE.xs,
+    marginTop:  1,
+  },
 });
 
 export default AvatarScreen;
