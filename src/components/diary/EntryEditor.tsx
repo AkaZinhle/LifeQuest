@@ -6,7 +6,7 @@ import {
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
 import { useUserStore } from '../../store/useUserStore';
-import { GoldDivider } from '../ui';
+import { AppIcon, GoldDivider } from '../ui';
 import { dateLabel } from '../../hooks/useDiary';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS, SHADOW,
@@ -38,10 +38,10 @@ function ToolbarBtn({
       ]}
       activeOpacity={locked ? 1 : 0.7}
     >
-      <Text style={{ fontSize: 15 }}>{icon}</Text>
+      <AppIcon name={icon} size={15} color={t.textSecondary} />
       {locked && (
         <View style={[styles.lockPip, { backgroundColor: t.accentGold }]}>
-          <Text style={{ fontSize: 7, color: '#1A1628' }}>✦</Text>
+          <AppIcon name="cool:sparkles" size={7} color="#1A1628" />
         </View>
       )}
     </TouchableOpacity>
@@ -167,8 +167,8 @@ export function EntryEditor({
         <ToolbarBtn icon="𝐁"  label="Bold"        onPress={() => setIsBold(!isBold)}     active={isBold}   />
         <ToolbarBtn icon="𝘐"  label="Italic"      onPress={() => setIsItalic(!isItalic)} active={isItalic} />
         <View style={[styles.toolDivider, { backgroundColor: t.bgPanelBorder }]} />
-        <ToolbarBtn icon="📷" label="Add Photo"   onPress={() => onAttachImage(entry.id)} />
-        <ToolbarBtn icon="🎙" label="Voice Note"  onPress={handleVoiceNote} locked={!isPremium} />
+        <ToolbarBtn icon="cool:camera" label="Add Photo"   onPress={() => onAttachImage(entry.id)} />
+        <ToolbarBtn icon="cool:microphone" label="Voice Note"  onPress={handleVoiceNote} locked={!isPremium} />
         
         <View style={{ flex: 1 }} />
 
@@ -177,7 +177,7 @@ export function EntryEditor({
           {saveStatus === 'saving' ? 'Saving…' : 'Saved ✓'}
         </Text>
 
-        <ToolbarBtn icon="🗑" label="Delete"      onPress={handleDeleteConfirm} />
+        <ToolbarBtn icon="cool:trash" label="Delete"      onPress={handleDeleteConfirm} />
       </View>
 
       <ScrollView

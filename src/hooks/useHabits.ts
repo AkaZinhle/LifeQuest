@@ -145,7 +145,7 @@ export function useHabits(): UseHabitsReturn {
     const habit = await database.write(async () => {
       return collections.habits.create((h) => {
         h.name            = params.name;
-        h.icon            = params.icon ?? '⭐';
+        h.icon            = params.icon ?? 'cool:star';
         h.colorHex        = params.colorHex ?? '#7C83FD';
         h.type            = params.type;
         h.targetValue     = params.targetValue ?? 1;

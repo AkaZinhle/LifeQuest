@@ -11,7 +11,7 @@ import { TodoListPanel }    from './TodoListPanel';
 import { TodoItem }         from './TodoItem';
 import { StaleQuestsModal } from './StaleQuestsModal';
 import { TodoDetailSheet }  from './TodoDetailSheet';
-import { GlassPanel, GoldDivider, DiamondIcon } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider, DiamondIcon } from '../ui';
 import type Todo from '../../db/models/Todo';
 import type { CreateTodoParams, UpdateTodoParams } from '../../hooks/useTodos';
 import {
@@ -150,7 +150,7 @@ export function TodosScreen() {
             <View style={styles.taskHeaderLeft}>
               {activeList && (
                 <DiamondIcon size="sm" color={listColor}>
-                  <Text style={{ fontSize: 9 }}>{activeList.icon}</Text>
+                  <AppIcon name={activeList.icon} size={11} color={listColor} />
                 </DiamondIcon>
               )}
               <Text style={[styles.taskHeaderTitle, { color: t.textPrimary }]}>
@@ -211,7 +211,7 @@ export function TodosScreen() {
               !todosLoading ? (
                 <View style={styles.emptyState}>
                   <DiamondIcon size="xl" color={t.bgCard}>
-                    <Text style={{ fontSize: 24 }}>⚔</Text>
+                    <AppIcon name="cool:sword" size={24} color={t.interactive} />
                   </DiamondIcon>
                   <Text style={[styles.emptyTitle, { color: t.textSecondary }]}>
                     No quests yet

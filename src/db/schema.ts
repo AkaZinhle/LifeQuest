@@ -1,7 +1,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
 
 /**
- * LifeQuest — WatermelonDB Schema (v1)
+ * LifeQuest — WatermelonDB Schema (v2)
  *
  * Design rules:
  *  - All IDs are strings (UUID v4), generated client-side.
@@ -14,7 +14,7 @@ import { appSchema, tableSchema } from '@nozbe/watermelondb';
  */
 
 export default appSchema({
-  version: 1,
+  version: 2,
   tables: [
 
     // ─────────────────────────────────────────────
@@ -83,6 +83,7 @@ export default appSchema({
         // parent_todo_id: '' means this is a top-level task
         { name: 'parent_todo_id',     type: 'string', isIndexed: true },
         { name: 'title',              type: 'string' },
+        { name: 'icon',               type: 'string' },
         { name: 'notes',              type: 'string' },      // '' = none
         { name: 'is_completed',       type: 'boolean' },
         // priority: 'none' | 'low' | 'medium' | 'high'

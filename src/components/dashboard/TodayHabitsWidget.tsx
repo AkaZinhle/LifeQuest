@@ -7,6 +7,7 @@ import Animated, {
   FadeIn,
 } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
+import { AppIcon } from '../ui';
 import { useHabitStore } from '../../store/useHabitStore';
 import { GlassPanel, GoldDivider, DiamondIcon } from '../ui';
 import { StreakBadge } from '../gamification/StreakBadge';
@@ -80,7 +81,7 @@ function HabitPill({
         </View>
 
         {/* Icon + name */}
-        <Text style={{ fontSize: 14 }}>{habit.icon}</Text>
+        <AppIcon name={habit.icon} size={14} color={habit.colorHex} />
         <Text
           style={[
             styles.habitName,
@@ -97,7 +98,7 @@ function HabitPill({
         {/* Streak flame (if > 1) */}
         {habit.currentStreak > 1 && (
           <View style={styles.streakMini}>
-            <Text style={{ fontSize: 9 }}>🔥</Text>
+            <AppIcon name="cool:flame" size={9} color={habit.colorHex} />
             <Text style={[styles.streakNum, { color: habit.colorHex }]}>
               {habit.currentStreak}
             </Text>
@@ -129,7 +130,7 @@ export function TodayHabitsWidget({
       {/* Header */}
       <View style={styles.widgetHeader}>
         <DiamondIcon size="sm" color={allDone ? t.accentGold : t.bgCard}>
-          <Text style={{ fontSize: 10 }}>{allDone ? '🏆' : '🔥'}</Text>
+          <AppIcon name={allDone ? 'cool:trophy' : 'cool:flame'} size={10} color={allDone ? t.accentGold : t.accentRed} />
         </DiamondIcon>
         <Text style={[styles.widgetTitle, { color: t.textPrimary }]}>
           Daily Habits

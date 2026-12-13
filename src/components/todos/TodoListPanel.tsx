@@ -10,7 +10,7 @@ import Animated, {
   Layout,
 } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
-import { GlassPanel, DiamondIcon, GoldDivider, SwipeToDelete } from '../ui';
+import { AppIcon, GlassPanel, DiamondIcon, GoldDivider, IconPicker, SwipeToDelete } from '../ui';
 import type TodoList from '../../db/models/TodoList';
 import type { CreateListParams } from '../../hooks/useTodos';
 import {
@@ -25,8 +25,6 @@ const LIST_COLORS = [
 ];
 
 // ─── Icon presets ─────────────────────────────────────────────────────────────
-const LIST_ICONS = ['⚔', '🏠', '💼', '🎯', '📚', '🛒', '✈', '💡', '🎮', '💪', '🌱', '⭐'];
-
 // ─── Props ────────────────────────────────────────────────────────────────────
 interface TodoListPanelProps {
   lists:           TodoList[];
@@ -52,14 +50,14 @@ function NewListModal({
   const t = useTheme();
   const [name, setName]   = useState('');
   const [color, setColor] = useState(LIST_COLORS[0]);
-  const [icon, setIcon]   = useState(LIST_ICONS[0]);
+  const [icon, setIcon]   = useState('cool:clipboard-list');
 
   const handleCreate = () => {
     if (!name.trim()) return;
     onCreate({ name: name.trim(), colorHex: color, icon });
     setName('');
     setColor(LIST_COLORS[0]);
-    setIcon(LIST_ICONS[0]);
+    setIcon('cool:clipboard-list');
     onClose();
   };
 
@@ -90,23 +88,7 @@ function NewListModal({
 
             {/* Icon picker */}
             <Text style={[styles.fieldLabel, { color: t.textMuted, marginTop: SPACING[4] }]}>Icon</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.iconRow}>
-              {LIST_ICONS.map((ic) => (
-                <TouchableOpacity
-                  key={ic}
-                  onPress={() => setIcon(ic)}
-                  style={[
-                    styles.iconOption,
-                    {
-                      backgroundColor: icon === ic ? `${color}33` : t.bgCard,
-                      borderColor:     icon === ic ? color : t.bgPanelBorder,
-                    },
-                  ]}
-                >
-                  <Text style={{ fontSize: 18 }}>{ic}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            <IconPicker value={icon} onChange={setIcon} color={color} />
 
             {/* Color picker */}
             <Text style={[styles.fieldLabel, { color: t.textMuted, marginTop: SPACING[4] }]}>Colour</Text>
@@ -201,7 +183,7 @@ function ListRow({
           >
             {/* Icon diamond */}
             <DiamondIcon size="sm" color={isActive ? list.colorHex : t.bgCard}>
-              <Text style={{ fontSize: 9 }}>{list.icon}</Text>
+              <AppIcon name={list.icon} size={11} color={isActive ? t.accentGold : t.textSecondary} />
             </DiamondIcon>
 
             {/* Name + progress */}

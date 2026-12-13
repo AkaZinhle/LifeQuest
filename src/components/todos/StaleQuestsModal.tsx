@@ -7,7 +7,7 @@ import Animated, {
   FadeIn, FadeOut, SlideInDown, SlideOutDown,
 } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
-import { GlassPanel, GoldDivider, DiamondIcon } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider, DiamondIcon } from '../ui';
 import type Todo from '../../db/models/Todo';
 import type { StaleQuestAction } from '../../hooks/useStaleQuests';
 import {
@@ -20,16 +20,16 @@ type ItemAction = 'delete' | 'archive' | 'dismiss' | 'keep';
 interface ActionChip {
   id:     ItemAction;
   label:  string;
-  emoji:  string;
+  icon:   string;
   color:  string;
 }
 
 function getChips(t: ReturnType<typeof useTheme>): ActionChip[] {
   return [
-    { id: 'keep',    label: 'Keep',    emoji: '📌', color: t.interactive },
-    { id: 'dismiss', label: 'Ignore',  emoji: '🙈', color: t.textMuted   },
-    { id: 'archive', label: 'Archive', emoji: '📦', color: t.accentGold  },
-    { id: 'delete',  label: 'Delete',  emoji: '🗑',  color: t.accentRed   },
+    { id: 'keep',    label: 'Keep',    icon: 'cool:bookmark', color: t.interactive },
+    { id: 'dismiss', label: 'Ignore',  icon: 'cool:eye-off', color: t.textMuted   },
+    { id: 'archive', label: 'Archive', icon: 'cool:archive', color: t.accentGold  },
+    { id: 'delete',  label: 'Delete',  icon: 'cool:trash',  color: t.accentRed   },
   ];
 }
 
@@ -78,7 +78,7 @@ function StaleTodoRow({
               },
             ]}
           >
-            <Text style={{ fontSize: 12 }}>{chip.emoji}</Text>
+            <AppIcon name={chip.icon} size={12} color={chip.color} />
             <Text style={[styles.chipLabel, { color: action === chip.id ? chip.color : t.textMuted }]}>
               {chip.label}
             </Text>

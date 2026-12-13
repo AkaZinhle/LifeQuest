@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import Animated, { SlideInDown, SlideOutDown, FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
-import { GlassPanel, GoldDivider } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider } from '../ui';
 import { FONTS, FONT_SIZE, SPACING, RADIUS } from '../../constants/theme';
 import type ShopPurchase from '../../db/models/ShopPurchase';
 import type ShopItem from '../../db/models/ShopItem';
@@ -35,7 +35,7 @@ function PurchaseRow({
       style={[styles.row, { backgroundColor: t.bgCard, borderColor: t.bgPanelBorder }]}
     >
       <View style={[styles.rowIcon, { backgroundColor: `${t.interactive}18` }]}>
-        <Text style={{ fontSize: 20 }}>{item?.icon ?? '🎁'}</Text>
+        <AppIcon name={item?.icon ?? 'cool:gift'} size={20} color={t.interactive} />
       </View>
       <View style={styles.rowInfo}>
         <Text style={[styles.rowName, { color: t.textPrimary }]} numberOfLines={1}>
@@ -112,7 +112,7 @@ export function PurchaseHistorySheet({
                 showsVerticalScrollIndicator={false}
                 ListEmptyComponent={
                   <View style={styles.empty}>
-                    <Text style={{ fontSize: 28 }}>🛒</Text>
+                    <AppIcon name="cool:shopping-cart" size={28} color={t.accentGold} />
                     <Text style={[styles.emptyText, { color: t.textMuted }]}>
                       No purchases yet.{'\n'}Earn coins and treat yourself!
                     </Text>

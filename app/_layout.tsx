@@ -1,18 +1,16 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
 
 // Stores
 import { StoreProvider } from '../src/store/StoreProvider';
-import { useTheme } from '../src/store/useThemeStore';
 import { useUserStore } from '../src/store/useUserStore';
 
 // Gamification
 import { GamificationProvider } from '../src/components/gamification/GamificationProvider';
 
 // UI shell
+import { AppIcon } from '../src/components/ui/AppIcon';
 import { AppShell, type NavItem } from '../src/components/ui/AppShell';
 import { SyncStatusBar } from '../src/components/ui/SyncStatusBar';
 
@@ -30,11 +28,11 @@ import { PaywallScreen }   from '../src/components/paywall/PaywallScreen';
 
 // ─── Nav item definitions ─────────────────────────────────────────────────────
 const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Home',     icon: <Text style={{ fontSize: 18 }}>🏠</Text> },
-  { id: 'todos',     label: 'Quests',   icon: <Text style={{ fontSize: 18 }}>⚔</Text>  },
-  { id: 'habits',    label: 'Habits',   icon: <Text style={{ fontSize: 18 }}>🔥</Text>  },
-  { id: 'dayplan',   label: 'Day Plan', icon: <Text style={{ fontSize: 18 }}>📅</Text>  },
-  { id: 'diary',     label: 'Diary',    icon: <Text style={{ fontSize: 18 }}>📔</Text>  },
+  { id: 'dashboard', label: 'Home',     icon: <AppIcon name="cool:house" size={18} color="#F4C542" /> },
+  { id: 'todos',     label: 'Quests',   icon: <AppIcon name="cool:sword" size={18} color="#9B79F0" /> },
+  { id: 'habits',    label: 'Habits',   icon: <AppIcon name="cool:flame" size={18} color="#72D97A" /> },
+  { id: 'dayplan',   label: 'Day Plan', icon: <AppIcon name="cool:calendar" size={18} color="#F4C542" /> },
+  { id: 'diary',     label: 'Diary',    icon: <AppIcon name="cool:notebook" size={18} color="#9B79F0" /> },
 ];
 
 // ─── Screen router ────────────────────────────────────────────────────────────
@@ -44,7 +42,6 @@ type ScreenId =
   | 'xphistory' | 'paywall';
 
 function AppContent() {
-  const t                 = useTheme();
   const defaultLanding    = useUserStore((s) => s.defaultLanding);
   const [screen, setScreen] = useState<ScreenId>((defaultLanding as ScreenId) ?? 'dashboard');
   const [paywallFeature, setPaywallFeature] = useState<string | undefined>();

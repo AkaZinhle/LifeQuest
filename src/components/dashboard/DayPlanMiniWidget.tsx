@@ -3,6 +3,7 @@ import {
   View, Text, TouchableOpacity, StyleSheet,
 } from 'react-native';
 import { useTheme } from '../../store/useThemeStore';
+import { AppIcon } from '../ui';
 import { useDayPlanStore } from '../../store/useDayPlanStore';
 import { GlassPanel, DiamondIcon } from '../ui';
 import { formatMinutes, formatDuration } from '../../utils/timelineLayout';
@@ -49,7 +50,7 @@ function MiniEvent({ event, isActive }: { event: DayPlanEvent; isActive: boolean
         <View style={[styles.activeDot, { backgroundColor: event.colorHex }]} />
       )}
 
-      <Text style={{ fontSize: 12, flexShrink: 0 }}>{event.icon || '📋'}</Text>
+      <AppIcon name={event.icon || 'cool:clipboard-list'} size={12} color={event.colorHex} />
 
       <View style={styles.eventInfo}>
         <Text
@@ -108,7 +109,7 @@ export function DayPlanMiniWidget({ events, onViewAll }: DayPlanMiniWidgetProps)
     <GlassPanel animated style={styles.panel} padding={SPACING[4]}>
       <View style={styles.header}>
         <DiamondIcon size="sm" color={t.bgCard}>
-          <Text style={{ fontSize: 10 }}>📅</Text>
+          <AppIcon name="cool:calendar" size={10} color={t.accentGold} />
         </DiamondIcon>
         <Text style={[styles.title, { color: t.textPrimary }]}>Today's Plan</Text>
         <Text style={[styles.count, { color: t.textMuted }]}>

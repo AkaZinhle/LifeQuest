@@ -9,7 +9,7 @@ import Animated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../store/useThemeStore';
 import { useUserStore } from '../../store/useUserStore';
-import { XPBar, CoinBadge } from '../ui';
+import { AppIcon, XPBar, CoinBadge } from '../ui';
 import { rankForLevel } from '../../constants/xpTable';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS, SHADOW,
@@ -77,7 +77,7 @@ export function HeroCard({ onAvatarPress }: HeroCardProps) {
 
           {/* Rank badge */}
           <View style={[styles.rankBadge, { backgroundColor: `${rank.color}22`, borderColor: rank.color }]}>
-            <Text style={{ fontSize: 12 }}>{rank.icon}</Text>
+            <AppIcon name={rank.icon} size={12} color={rank.color} />
             <Text style={[styles.rankText, { color: rank.color }]}>
               {rank.title.toUpperCase()}
             </Text>
@@ -131,14 +131,14 @@ export function HeroCard({ onAvatarPress }: HeroCardProps) {
                 style={styles.profilePlaceholder}
               >
                 <Text style={[styles.profileInitials, { color: rank.color }]}>
-                  {displayName ? displayName.charAt(0).toUpperCase() : '⚔'}
+                  {displayName ? displayName.charAt(0).toUpperCase() : 'H'}
                 </Text>
               </LinearGradient>
             )}
 
             {/* Camera / Edit Badge */}
             <View style={[styles.photoBadge, { backgroundColor: rank.color }]}>
-              <Text style={{ fontSize: 10, color: '#1A1628' }}>📷</Text>
+              <AppIcon name="cool:camera" size={10} color="#1A1628" />
             </View>
           </TouchableOpacity>
         </Animated.View>

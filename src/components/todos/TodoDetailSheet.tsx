@@ -9,7 +9,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Q } from '@nozbe/watermelondb';
 import { collections } from '../../db';
 import { useTheme } from '../../store/useThemeStore';
-import { GlassPanel, GoldDivider } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider, IconPicker } from '../ui';
 import { formatMinutes } from '../../utils/timelineLayout';
 import type Todo from '../../db/models/Todo';
 import type { TodoPriority } from '../../db/models/Todo';
@@ -63,6 +63,7 @@ export function TodoDetailSheet({
 
   // ── Form state ─────────────────────────────────────────────────────────────
   const [title,           setTitle]           = useState('');
+  const [icon,            setIcon]            = useState('cool:target');
   const [notes,           setNotes]           = useState('');
   const [priority,        setPriority]        = useState<TodoPriority>('none');
   const [dueDate,         setDueDate]         = useState<Date | null>(null);
@@ -79,6 +80,7 @@ export function TodoDetailSheet({
   useEffect(() => {
     if (todo) {
       setTitle(todo.title);
+      setIcon(todo.icon || 'cool:target');
       setNotes(todo.notes ?? '');
       setPriority(todo.priority);
       setDueDate(todo.dueDate ?? null);
@@ -104,6 +106,7 @@ export function TodoDetailSheet({
         });
     } else {
       setTitle('');
+      setIcon('cool:target');
       setNotes('');
       setPriority('none');
       setDueDate(null);
@@ -127,6 +130,7 @@ export function TodoDetailSheet({
     if (isEditing) {
       onSave({
         title:         title.trim(),
+        icon,
         notes:         notes.trim(),
         priority,
         dueDate,
@@ -138,6 +142,7 @@ export function TodoDetailSheet({
       onSave({
         listId:        defaultListId,
         title:         title.trim(),
+        icon,
         notes:         notes.trim(),
         priority,
         dueDate,
@@ -190,6 +195,9 @@ export function TodoDetailSheet({
                   maxLength={200}
                 />
 
+                <Text style={[styles.label, { color: t.textMuted }]}>Icon</Text>
+                <IconPicker value={icon} onChange={setIcon} color={accentColor} />
+
                 {/* Notes */}
                 <Text style={[styles.label, { color: t.textMuted }]}>Notes</Text>
                 <TextInput
@@ -232,7 +240,7 @@ export function TodoDetailSheet({
                     style={[styles.dateTimeChip, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard, flex: 1.4 }]}
                     onPress={() => setActivePicker('dueDate_date')}
                   >
-                    <Text style={{ fontSize: 15 }}>📅</Text>
+                    <AppIcon name="cool:calendar" size={15} color={accentColor} />
                     <Text
                       numberOfLines={1}
                       style={[styles.dateText, { color: dueDate ? t.textPrimary : t.textMuted }]}
@@ -245,7 +253,7 @@ export function TodoDetailSheet({
                     style={[styles.dateTimeChip, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard, flex: 1 }]}
                     onPress={() => setActivePicker('dueDate_time')}
                   >
-                    <Text style={{ fontSize: 15 }}>⏰</Text>
+                    <AppIcon name="cool:clock" size={15} color={accentColor} />
                     <Text
                       numberOfLines={1}
                       style={[styles.dateText, { color: dueDate ? t.textPrimary : t.textMuted }]}
@@ -259,7 +267,7 @@ export function TodoDetailSheet({
                       style={[styles.clearBtn, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}
                       onPress={() => setDueDate(null)}
                     >
-                      <Text style={{ color: t.textMuted, fontSize: 14 }}>✕</Text>
+                      <AppIcon name="cool:x" size={14} color={t.textMuted} />
                     </TouchableOpacity>
                   )}
                 </View>
@@ -302,7 +310,7 @@ export function TodoDetailSheet({
                     style={[styles.dateTimeChip, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard, flex: 1.4 }]}
                     onPress={() => setActivePicker('reminder_date')}
                   >
-                    <Text style={{ fontSize: 15 }}>🔔</Text>
+                    <AppIcon name="cool:bell" size={15} color={accentColor} />
                     <Text
                       numberOfLines={1}
                       style={[styles.dateText, { color: reminderAt ? t.textPrimary : t.textMuted }]}
@@ -315,7 +323,7 @@ export function TodoDetailSheet({
                     style={[styles.dateTimeChip, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard, flex: 1 }]}
                     onPress={() => setActivePicker('reminder_time')}
                   >
-                    <Text style={{ fontSize: 15 }}>⏰</Text>
+                    <AppIcon name="cool:clock" size={15} color={accentColor} />
                     <Text
                       numberOfLines={1}
                       style={[styles.dateText, { color: reminderAt ? t.textPrimary : t.textMuted }]}
@@ -329,7 +337,7 @@ export function TodoDetailSheet({
                       style={[styles.clearBtn, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}
                       onPress={() => setReminderAt(null)}
                     >
-                      <Text style={{ color: t.textMuted, fontSize: 14 }}>✕</Text>
+                      <AppIcon name="cool:x" size={14} color={t.textMuted} />
                     </TouchableOpacity>
                   )}
                 </View>
@@ -381,7 +389,7 @@ export function TodoDetailSheet({
                     {/* Time selection */}
                     <Text style={[styles.subFieldLabel, { color: t.textMuted }]}>Scheduled Time</Text>
                     <View style={styles.timeStatusBox}>
-                      <Text style={{ fontSize: 15 }}>⏰</Text>
+                      <AppIcon name="cool:clock" size={15} color={accentColor} />
                       <Text style={[styles.dateText, { color: dayPlanTime >= 0 ? t.textPrimary : t.textMuted }]}>
                         {dayPlanTime >= 0 ? formatMinutes(dayPlanTime) : 'Unscheduled (Inbox Tray)'}
                       </Text>

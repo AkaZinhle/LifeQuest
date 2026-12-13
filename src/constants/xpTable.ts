@@ -31,7 +31,7 @@ export interface Rank {
   minLevel:   number;
   maxLevel:   number;
   color:      string;    // Accent color for rank badge
-  icon:       string;    // Emoji
+  icon:       string;
   /**
    * Whether reaching this rank triggers a special full-screen
    * rank-up celebration (distinct from the standard level-up modal).
@@ -40,14 +40,14 @@ export interface Rank {
 }
 
 export const RANKS: Rank[] = [
-  { title: 'Novice',      minLevel:  1,  maxLevel:  4,  color: '#B8B0D8', icon: '🌱', isPrestige: false },
-  { title: 'Apprentice',  minLevel:  5,  maxLevel:  9,  color: '#72D97A', icon: '⚔',  isPrestige: false },
-  { title: 'Adventurer',  minLevel: 10,  maxLevel: 14,  color: '#7C83FD', icon: '🗡',  isPrestige: true  },
-  { title: 'Veteran',     minLevel: 15,  maxLevel: 19,  color: '#F4C542', icon: '🛡',  isPrestige: false },
-  { title: 'Champion',    minLevel: 20,  maxLevel: 24,  color: '#FFB74D', icon: '🏆',  isPrestige: true  },
-  { title: 'Legend',      minLevel: 25,  maxLevel: 29,  color: '#E05C6A', icon: '🔥',  isPrestige: false },
-  { title: 'Mythic',      minLevel: 30,  maxLevel: 39,  color: '#9B79F0', icon: '✨',  isPrestige: true  },
-  { title: 'Transcendent',minLevel: 40,  maxLevel: 999, color: '#F4C542', icon: '👑',  isPrestige: true  },
+  { title: 'Novice',      minLevel:  1,  maxLevel:  4,  color: '#B8B0D8', icon: 'cool:leaf', isPrestige: false },
+  { title: 'Apprentice',  minLevel:  5,  maxLevel:  9,  color: '#72D97A', icon: 'cool:sword', isPrestige: false },
+  { title: 'Adventurer',  minLevel: 10,  maxLevel: 14,  color: '#7C83FD', icon: 'cool:sword', isPrestige: true  },
+  { title: 'Veteran',     minLevel: 15,  maxLevel: 19,  color: '#F4C542', icon: 'cool:shield', isPrestige: false },
+  { title: 'Champion',    minLevel: 20,  maxLevel: 24,  color: '#FFB74D', icon: 'cool:trophy', isPrestige: true  },
+  { title: 'Legend',      minLevel: 25,  maxLevel: 29,  color: '#E05C6A', icon: 'cool:flame', isPrestige: false },
+  { title: 'Mythic',      minLevel: 30,  maxLevel: 39,  color: '#9B79F0', icon: 'cool:sparkles', isPrestige: true  },
+  { title: 'Transcendent',minLevel: 40,  maxLevel: 999, color: '#F4C542', icon: 'cool:crown', isPrestige: true  },
 ];
 
 export function rankForLevel(level: number): Rank {

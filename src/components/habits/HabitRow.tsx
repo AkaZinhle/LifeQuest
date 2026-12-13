@@ -11,6 +11,7 @@ import Animated, {
 import { useTheme } from '../../store/useThemeStore';
 import { useHabitStore } from '../../store/useHabitStore';
 import { XPParticles, XPLabel } from '../particles';
+import { AppIcon } from '../ui';
 import { SwipeToDelete } from '../ui';
 import { DotMatrix } from './DotMatrix';
 import {
@@ -217,7 +218,7 @@ export function HabitRow({
           >
             {/* Icon + name */}
             <View style={styles.labelGroup}>
-              <Text style={styles.icon}>{habit.icon}</Text>
+              <AppIcon name={habit.icon} size={20} color={habit.colorHex} />
               <View style={styles.nameGroup}>
                 <Text
                   style={[styles.name, { color: isCompleted ? t.textMuted : t.textPrimary }]}
@@ -229,9 +230,12 @@ export function HabitRow({
                 {/* Streak badge */}
                 {habit.currentStreak > 0 && (
                   <View style={[styles.streakBadge, { backgroundColor: `${habit.colorHex}22` }]}>
-                    <Text style={[styles.streakText, { color: habit.colorHex }]}>
-                      🔥 {habit.currentStreak}d
-                    </Text>
+                    <View style={{ alignItems: 'center', flexDirection: 'row', gap: 3 }}>
+                      <AppIcon name="cool:flame" size={10} color={habit.colorHex} />
+                      <Text style={{ color: habit.colorHex, fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs }}>
+                        {habit.currentStreak}d
+                      </Text>
+                    </View>
                   </View>
                 )}
               </View>
@@ -394,10 +398,6 @@ const styles = StyleSheet.create({
     borderRadius:     RADIUS.full,
     paddingHorizontal: SPACING[2],
     paddingVertical:  1,
-  },
-  streakText: {
-    fontFamily: FONTS.bodySemiBold,
-    fontSize:   FONT_SIZE.xs,
   },
   control: {
     alignItems: 'flex-end',

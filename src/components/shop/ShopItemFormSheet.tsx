@@ -5,17 +5,12 @@ import {
 } from 'react-native';
 import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
-import { GlassPanel, GoldDivider } from '../ui';
+import { GlassPanel, GoldDivider, IconPicker } from '../ui';
 import type ShopItem from '../../db/models/ShopItem';
 import type { CreateItemParams } from '../../hooks/useShop';
 import { FONTS, FONT_SIZE, SPACING, RADIUS } from '../../constants/theme';
 
 // ─── Icon preset picker ────────────────────────────────────────────────────────
-const REWARD_ICONS = [
-  '🎮', '☕', '🍕', '🛁', '😴', '🎬', '📺', '🎧', '📚', '🏖',
-  '🛍', '🍦', '🍫', '🎉', '🎁', '🌙', '🍜', '🎲', '🚀', '🌿',
-];
-
 // ─── Coin cost presets ────────────────────────────────────────────────────────
 const COST_PRESETS = [
   { label: '50',  value: 50  },
@@ -44,7 +39,7 @@ export function ShopItemFormSheet({
 
   const [name,        setName]        = useState('');
   const [description, setDescription] = useState('');
-  const [icon,        setIcon]        = useState(REWARD_ICONS[0]);
+  const [icon,        setIcon]        = useState('cool:gift');
   const [coinCost,    setCoinCost]    = useState(100);
   const [customCost,  setCustomCost]  = useState('');
   const [useCustom,   setUseCustom]   = useState(false);
@@ -53,14 +48,14 @@ export function ShopItemFormSheet({
     if (item) {
       setName(item.name);
       setDescription(item.description ?? '');
-      setIcon(item.icon || REWARD_ICONS[0]);
+      setIcon(item.icon || 'cool:gift');
       setCoinCost(item.coinCost);
       const isPreset = COST_PRESETS.some((p) => p.value === item.coinCost);
       setUseCustom(!isPreset);
       setCustomCost(String(item.coinCost));
     } else {
       setName(''); setDescription('');
-      setIcon(REWARD_ICONS[0]); setCoinCost(100);
+      setIcon('cool:gift'); setCoinCost(100);
       setCustomCost(''); setUseCustom(false);
     }
   }, [item, visible]);
@@ -132,27 +127,7 @@ export function ShopItemFormSheet({
 
                 {/* Icon picker */}
                 <Text style={[styles.label, { color: t.textMuted }]}>Icon</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={styles.iconScroll}
-                >
-                  {REWARD_ICONS.map((ic) => (
-                    <TouchableOpacity
-                      key={ic}
-                      onPress={() => setIcon(ic)}
-                      style={[
-                        styles.iconOpt,
-                        {
-                          backgroundColor: icon === ic ? `${t.accentGold}25` : t.bgCard,
-                          borderColor:     icon === ic ? t.accentGold : t.bgPanelBorder,
-                        },
-                      ]}
-                    >
-                      <Text style={{ fontSize: 20 }}>{ic}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
+                <IconPicker value={icon} onChange={setIcon} color={t.accentGold} />
 
                 {/* Coin cost */}
                 <Text style={[styles.label, { color: t.textMuted }]}>Coin Cost</Text>
@@ -286,11 +261,6 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderRadius: RADIUS.lg,
     paddingHorizontal: SPACING[3], paddingVertical: SPACING[3],
     minHeight: 70, textAlignVertical: 'top',
-  },
-  iconScroll: { flexGrow: 0 },
-  iconOpt: {
-    width: 44, height: 44, borderRadius: RADIUS.lg, borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center', marginRight: SPACING[2],
   },
   costRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING[2] },
   costChip: {

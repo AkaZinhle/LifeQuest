@@ -18,6 +18,7 @@ export interface DayPlanLinkParams {
 export interface CreateTodoParams {
   listId:          string;
   title:           string;
+  icon?:           string;
   notes?:          string;
   priority?:       TodoPriority;
   dueDate?:        Date | null;
@@ -29,6 +30,7 @@ export interface CreateTodoParams {
 
 export interface UpdateTodoParams {
   title?:          string;
+  icon?:           string;
   notes?:          string;
   priority?:       TodoPriority;
   dueDate?:        Date | null;
@@ -139,7 +141,7 @@ export function useTodos(): UseTodosReturn {
       return collections.todoLists.create((l) => {
         l.name               = params.name;
         l.colorHex           = params.colorHex ?? '#7C83FD';
-        l.icon               = params.icon ?? 'list';
+        l.icon               = params.icon ?? 'cool:clipboard-list';
         l.backgroundPhotoUri = params.backgroundPhotoUri ?? '';
         l.sortOrder          = maxOrder + 1;
         l.isArchived         = false;
@@ -181,6 +183,7 @@ export function useTodos(): UseTodosReturn {
         t.listId          = params.listId;
         t.parentTodoId    = params.parentTodoId ?? '';
         t.title           = params.title;
+        t.icon            = params.icon ?? 'cool:target';
         t.notes           = params.notes ?? '';
         t.isCompleted     = false;
         t.priority        = priority;
@@ -208,7 +211,7 @@ export function useTodos(): UseTodosReturn {
         await collections.dayPlanEvents.create((e) => {
           e.todoId          = todo.id;
           e.title           = todo.title;
-          e.icon            = '⚔️';
+          e.icon            = todo.icon;
           e.colorHex        = listColor;
           e.eventDate       = planDate;
           e.startTime       = startTime;
@@ -226,6 +229,7 @@ export function useTodos(): UseTodosReturn {
       const todo = await collections.todos.find(id);
       await todo.update((t) => {
         if (params.title          !== undefined) t.title          = params.title;
+        if (params.icon           !== undefined) t.icon           = params.icon;
         if (params.notes          !== undefined) t.notes          = params.notes;
         if (params.priority       !== undefined) {
           t.priority  = params.priority;
@@ -252,6 +256,7 @@ export function useTodos(): UseTodosReturn {
           if (linked.length > 0) {
             await linked[0].update((e) => {
               e.title           = params.title ?? todo.title;
+              e.icon            = params.icon ?? todo.icon;
               e.eventDate       = planDate;
               e.startTime       = startTime;
               e.durationMinutes = duration;
@@ -266,7 +271,7 @@ export function useTodos(): UseTodosReturn {
             await collections.dayPlanEvents.create((e) => {
               e.todoId          = id;
               e.title           = params.title ?? todo.title;
-              e.icon            = '⚔️';
+              e.icon            = params.icon ?? todo.icon;
               e.colorHex        = listColor;
               e.eventDate       = planDate;
               e.startTime       = startTime;

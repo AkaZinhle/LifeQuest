@@ -10,7 +10,7 @@ import { useShop } from '../../hooks/useShop';
 import { ShopItemCard }        from './ShopItemCard';
 import { ShopItemFormSheet }   from './ShopItemFormSheet';
 import { PurchaseHistorySheet } from './PurchaseHistorySheet';
-import { GlassPanel, GoldDivider, CoinBadge, DiamondIcon } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider, CoinBadge, DiamondIcon } from '../ui';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS, SHADOW,
   LETTER_SPACING,
@@ -23,8 +23,8 @@ import type { CreateItemParams } from '../../hooks/useShop';
  * Seeded on first shop open if the user has no items yet (2 starters, leaves 3rd slot free).
  */
 const STARTER_REWARDS: CreateItemParams[] = [
-  { name: '1 Hour Gaming',     icon: '🎮', description: 'Guilt-free session',    coinCost: 150 },
-  { name: 'Coffee Shop Visit', icon: '☕', description: 'Treat yourself',         coinCost: 100 },
+  { name: '1 Hour Gaming',     icon: 'cool:gamepad', description: 'Guilt-free session',    coinCost: 150 },
+  { name: 'Coffee Shop Visit', icon: 'cool:coffee', description: 'Treat yourself',         coinCost: 100 },
 ];
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
@@ -128,7 +128,7 @@ export function RewardShopScreen() {
         <View style={styles.headerTop}>
           {/* Title + diamond */}
           <DiamondIcon size="md" color={t.accentGold}>
-            <Text style={{ fontSize: 14 }}>🛒</Text>
+            <AppIcon name="cool:shopping-cart" size={14} color="#1A1628" />
           </DiamondIcon>
           <View style={{ flex: 1 }}>
             <Text style={[styles.headerTitle, { color: t.accentGold }]}>
@@ -143,7 +143,7 @@ export function RewardShopScreen() {
             onPress={() => setHistoryOpen(true)}
             style={[styles.historyBtn, { borderColor: t.bgPanelBorder }]}
           >
-            <Text style={{ fontSize: 14 }}>📜</Text>
+            <AppIcon name="cool:receipt" size={14} color={t.textSecondary} />
           </TouchableOpacity>
         </View>
 
@@ -175,9 +175,12 @@ export function RewardShopScreen() {
 
         {/* Next slot progress hint */}
         <View style={[styles.slotInfoBar, { borderTopColor: t.bgPanelBorder }]}>
-          <Text style={[styles.slotInfoText, { color: t.textMuted }]}>
-            ✨ Starts with 3 slots · Next slot unlocks at <Text style={{ color: t.accentGold, fontFamily: FONTS.bodySemiBold }}>Level {nextSlotAtLevel}</Text>
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING[2] }}>
+            <AppIcon name="cool:sparkles" size={13} color={t.accentGold} />
+            <Text style={[styles.slotInfoText, { color: t.textMuted }]}>
+              Starts with 3 slots · Next slot unlocks at <Text style={{ color: t.accentGold, fontFamily: FONTS.bodySemiBold }}>Level {nextSlotAtLevel}</Text>
+            </Text>
+          </View>
         </View>
       </GlassPanel>
 
@@ -219,7 +222,7 @@ export function RewardShopScreen() {
 
             {/* Next locked slot teaser */}
             <View style={[styles.lockedSlotCard, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}>
-              <Text style={{ fontSize: 18 }}>🔒</Text>
+              <AppIcon name="cool:lock" size={18} color={t.textMuted} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.lockedSlotTitle, { color: t.textMuted }]}>
                   Slot #{maxSlots + 1} Unlocks at Level {nextSlotAtLevel}
@@ -235,7 +238,7 @@ export function RewardShopScreen() {
           !loading ? (
             <Animated.View entering={FadeIn} style={styles.emptyState}>
               <DiamondIcon size="xl" color={t.bgCard}>
-                <Text style={{ fontSize: 26 }}>🎁</Text>
+                <AppIcon name="cool:gift" size={26} color={t.accentGold} />
               </DiamondIcon>
               <Text style={[styles.emptyTitle, { color: t.textSecondary }]}>
                 No rewards yet

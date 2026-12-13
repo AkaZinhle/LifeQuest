@@ -8,7 +8,7 @@ import { Q } from '@nozbe/watermelondb';
 import { collections } from '../../db';
 import { useTheme } from '../../store/useThemeStore';
 import { useUserStore } from '../../store/useUserStore';
-import { GlassPanel, GoldDivider, XPBar, CoinBadge } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider, XPBar, CoinBadge } from '../ui';
 import { rankForLevel, xpForLevel } from '../../constants/xpTable';
 import type XpTransaction from '../../db/models/XpTransaction';
 import type { XpSourceType } from '../../db/models/XpTransaction';
@@ -18,11 +18,11 @@ import {
 
 // ─── Source type display config ───────────────────────────────────────────────
 const SOURCE_CONFIG: Record<XpSourceType, { icon: string; color: string; label: string }> = {
-  todo:          { icon: '⚔', color: '#7C83FD', label: 'Quest'       },
-  habit:         { icon: '🔥', color: '#72D97A', label: 'Habit'       },
-  dayplan:       { icon: '📅', color: '#F4C542', label: 'Day Plan'    },
-  shop_purchase: { icon: '🛒', color: '#E05C6A', label: 'Shop'        },
-  manual:        { icon: '⭐', color: '#9B79F0', label: 'Bonus'       },
+  todo:          { icon: 'cool:sword', color: '#7C83FD', label: 'Quest'       },
+  habit:         { icon: 'cool:flame', color: '#72D97A', label: 'Habit'       },
+  dayplan:       { icon: 'cool:calendar', color: '#F4C542', label: 'Day Plan'    },
+  shop_purchase: { icon: 'cool:shopping-cart', color: '#E05C6A', label: 'Shop'        },
+  manual:        { icon: 'cool:star', color: '#9B79F0', label: 'Bonus'       },
 };
 
 // ─── Filter tabs ──────────────────────────────────────────────────────────────
@@ -50,7 +50,7 @@ function TransactionRow({ tx }: { tx: XpTransaction }) {
     >
       {/* Source icon */}
       <View style={[styles.txIcon, { backgroundColor: `${config.color}22` }]}>
-        <Text style={{ fontSize: 16 }}>{config.icon}</Text>
+        <AppIcon name={config.icon} size={16} color={config.color} />
       </View>
 
       {/* Description */}
@@ -148,7 +148,7 @@ export function XPHistoryScreen() {
       <GlassPanel style={styles.statsPanel} animated>
         {/* Rank + level */}
         <View style={styles.rankRow}>
-          <Text style={{ fontSize: 28 }}>{rank.icon}</Text>
+          <AppIcon name={rank.icon} size={28} color={rank.color} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.rankTitle, { color: rank.color }]}>
               {rank.title.toUpperCase()}
@@ -228,7 +228,7 @@ export function XPHistoryScreen() {
         ListEmptyComponent={
           !loading ? (
             <View style={styles.emptyState}>
-              <Text style={{ fontSize: 32 }}>📜</Text>
+              <AppIcon name="cool:receipt" size={32} color={t.accentGold} />
               <Text style={[styles.emptyText, { color: t.textMuted }]}>
                 No transactions yet.{'\n'}Complete tasks to earn XP!
               </Text>

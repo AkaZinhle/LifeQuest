@@ -163,7 +163,7 @@ export function useDiary(): UseDiaryReturn {
     return database.write(async () => {
       return collections.diaryFolders.create((f) => {
         f.name           = 'Daily Journal';
-        f.icon           = '📔';
+        f.icon           = 'cool:notebook';
         f.colorHex       = '#9B79F0';
         f.isDailyJournal = true;
         f.sortOrder      = 0;
@@ -273,7 +273,7 @@ export function useDiary(): UseDiaryReturn {
     return database.write(async () => {
       return collections.diaryFolders.create((f) => {
         f.name           = params.name;
-        f.icon           = params.icon ?? '📁';
+        f.icon           = params.icon ?? 'cool:folder';
         f.colorHex       = params.colorHex ?? '#7C83FD';
         f.isDailyJournal = params.isDailyJournal ?? false;
         f.sortOrder      = maxOrder + 1;

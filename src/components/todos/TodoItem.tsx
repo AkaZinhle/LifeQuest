@@ -12,7 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
 import { XPParticles, XPLabel } from '../particles';
-import { SwipeToDelete } from '../ui';
+import { AppIcon, SwipeToDelete } from '../ui';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS,
   SHADOW, DURATION,
@@ -209,10 +209,12 @@ export function TodoItem({
             {/* Content */}
             <View style={styles.content}>
               <View style={styles.titleRow}>
+                <AppIcon name={todo.icon || 'cool:target'} size={16} color={accentColor} />
                 <Text
                   style={[
                     styles.title,
                     {
+                      flex:              1,
                       color:           todo.isCompleted ? t.textMuted : t.textPrimary,
                       textDecorationLine: todo.isCompleted ? 'line-through' : 'none',
                     },
@@ -293,6 +295,7 @@ export function TodoItem({
                   color={accentColor}
                   onPress={() => sub.isCompleted ? onUncomplete(sub.id) : onComplete(sub.id)}
                 />
+                <AppIcon name={sub.icon || 'cool:target'} size={14} color={accentColor} />
                 <Text
                   style={[
                     styles.subtaskText,
