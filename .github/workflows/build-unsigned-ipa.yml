@@ -20,6 +20,18 @@ jobs:
       - name: Generate native iOS project
         run: npx expo prebuild --platform ios --non-interactive
 
+      - name: Add simdjson pod to Podfile
+        working-directory: ios
+        run: |
+          node -e '
+            const fs = require("fs");
+            let podfile = fs.readFileSync("Podfile", "utf8");
+            if (!podfile.includes("simdjson")) {
+              podfile = podfile.replace("use_expo_modules!", "use_expo_modules!\n  pod \x27simdjson\x27, path: \x27../node_modules/@nozbe/simdjson\x27");
+              fs.writeFileSync("Podfile", podfile);
+            }
+          '
+
       - name: Install CocoaPods
         working-directory: ios
         run: pod install --repo-update
