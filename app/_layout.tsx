@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { View, Text } from 'react-native';
 
 // Stores
 import { StoreProvider } from '../src/store/StoreProvider';
@@ -103,16 +104,51 @@ function AppContent() {
 }
 
 // ─── Root ─────────────────────────────────────────────────────────────────────
+function RootErrorFallback({ error }: { error: Error }) {
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#1E1F3A' }}>
+      <Text style={{ color: '#fff', fontSize: 16, textAlign: 'center', margin: 20 }}>
+        ❌ Something went wrong during launch
+      </Text>
+      <Text style={{ color: '#aaa', fontSize: 12, textAlign: 'center', margin: 10, width: '90%' }}>
+        {error.message}
+      </Text>
+      <Text style={{ color: '#666', fontSize: 10, textAlign: 'center', width: '90%' }} numberOfLines={5}>
+        {error.stack}
+      </Text>
+    </View>
+  );
+}
+
+class ErrorBoundary extends React.Component<{ children: React.ReactNode; Fallback: React.ComponentType<{ error: Error }> }, { hasError: boolean; error: Error | null }> {
+  state = { hasError: false, error: null };
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
+  }
+  componentDidCatch(error: Error, errorInfo: any) {
+    console.error("ErrorBoundary caught:", error, errorInfo);
+  }
+  render() {
+    if (this.state.hasError && this.state.error) {
+      const Fallback = this.props.Fallback;
+      return <Fallback error={this.state.error} />;
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <StoreProvider>
-          <GamificationProvider>
-            <AppContent />
-          </GamificationProvider>
-        </StoreProvider>
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <ErrorBoundary Fallback={RootErrorFallback}>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <SafeAreaProvider>
+          <StoreProvider>
+            <GamificationProvider>
+              <AppContent />
+            </GamificationProvider>
+          </StoreProvider>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    </ErrorBoundary>
   );
 }

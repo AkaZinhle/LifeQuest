@@ -7,6 +7,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const SUPABASE_URL    = process.env.EXPO_PUBLIC_SUPABASE_URL    ?? '';
 const SUPABASE_ANON   = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
 
+export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON);
+
 if (!SUPABASE_URL || !SUPABASE_ANON) {
   console.warn(
     '[Supabase] EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_ANON_KEY is not set. ' +
@@ -15,15 +17,21 @@ if (!SUPABASE_URL || !SUPABASE_ANON) {
 }
 
 // ─── Singleton client ─────────────────────────────────────────────────────────
-export const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON, {
-  auth: {
-    // Persist session tokens in AsyncStorage for React Native
-    storage:            AsyncStorage,
-    autoRefreshToken:   true,
-    persistSession:     true,
-    detectSessionInUrl: false,
-  },
-});
+// NOTE: createClient('', '') throws synchronously, so we always pass a safe dummy
+// when the real credentials are missing. All auth/sync functions below short-circuit
+// when !isSupabaseConfigured to avoid actual network calls.
+export const supabase: SupabaseClient = createClient(
+  SUPABASE_URL || 'https://placeholder.supabase.co',
+  SUPABASE_ANON || 'placeholder_key',
+  {
+    auth: {
+      storage:            AsyncStorage,
+      autoRefreshToken:   isSupabaseConfigured,
+      persistSession:     isSupabaseConfigured,
+      detectSessionInUrl: false,
+    },
+  }
+);
 
 // ─── Auth helpers ─────────────────────────────────────────────────────────────
 
