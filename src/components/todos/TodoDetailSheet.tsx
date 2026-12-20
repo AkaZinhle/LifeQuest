@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
   ScrollView, Modal, Pressable, StyleSheet, Switch,
-  Platform,
+  Platform, KeyboardAvoidingView,
 } from 'react-native';
 import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -172,11 +172,15 @@ export function TodoDetailSheet({
                 <View style={[styles.handleBar, { backgroundColor: t.bgPanelBorder }]} />
               </View>
 
-              <ScrollView
-                contentContainerStyle={styles.content}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={true}
+              <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
               >
+                <ScrollView
+                  contentContainerStyle={styles.content}
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={true}
+                >
                 {/* Title */}
                 <Text style={[styles.sheetTitle, { color: t.accentGold }]}>
                   {isEditing ? 'Edit Quest' : 'New Quest'}
@@ -521,12 +525,13 @@ export function TodoDetailSheet({
                   </TouchableOpacity>
                 </View>
               </ScrollView>
-            </GlassPanel>
-          </Pressable>
-        </Animated.View>
-      </Pressable>
-    </Modal>
-  );
+            </KeyboardAvoidingView>
+          </GlassPanel>
+        </Pressable>
+      </Animated.View>
+    </Pressable>
+  </Modal>
+);
 }
 
 function formatDate(d: Date) {

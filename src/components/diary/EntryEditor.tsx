@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View, Text, TextInput, ScrollView, TouchableOpacity,
-  Image, StyleSheet, Alert, Keyboard,
+  Image, StyleSheet, Alert, Keyboard, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
@@ -181,7 +181,11 @@ export function EntryEditor({
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: t.bgPrimary }]}>
+    <KeyboardAvoidingView 
+      style={[styles.root, { backgroundColor: t.bgPrimary }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}
+    >
       {/* ── Toolbar ─────────────────────────────────────────────────────── */}
       <View style={[styles.toolbar, { borderBottomColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}>
         <ToolbarBtn icon="𝐁"  label="Bold"        onPress={() => setIsBold(!isBold)}     active={isBold}   />
@@ -291,7 +295,7 @@ export function EntryEditor({
           {wordCount} {wordCount === 1 ? 'word' : 'words'}
         </Text>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

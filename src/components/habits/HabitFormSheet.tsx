@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
-  ScrollView, Modal, Pressable, StyleSheet, Platform, Switch,
+  ScrollView, Modal, Pressable, StyleSheet, Platform, Switch, KeyboardAvoidingView,
 } from 'react-native';
 import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -175,11 +175,14 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
                 <View style={[styles.handleBar, { backgroundColor: t.bgPanelBorder }]} />
               </View>
 
-              <ScrollView
-                contentContainerStyle={styles.content}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={true}
+              <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
               >
+                <ScrollView
+                  contentContainerStyle={styles.content}
+                  keyboardShouldPersistTaps="handled"
+                >
                 <Text style={[styles.title, { color: t.accentGold }]}>
                   {isEditing ? 'Edit Habit' : 'New Habit'}
                 </Text>
@@ -556,12 +559,13 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
                   </TouchableOpacity>
                 </View>
               </ScrollView>
-            </GlassPanel>
-          </Pressable>
-        </Animated.View>
-      </Pressable>
-    </Modal>
-  );
+            </KeyboardAvoidingView>
+          </GlassPanel>
+        </Pressable>
+      </Animated.View>
+    </Pressable>
+  </Modal>
+);
 }
 
 function reminderDateFromStr(timeStr: string): Date {
