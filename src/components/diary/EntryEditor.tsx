@@ -83,16 +83,36 @@ export function EntryEditor({
   const currentBodyRef  = useRef(entry.bodyJson);
   const entryIdRef      = useRef(entry.id);
 
-  // Sync local state when entry record updates or changes
+  // ── Sync local state ───────────────────────────────────────────────────────
+
+  // 1. Reset state when switching entries (ID changes)
   useEffect(() => {
-    entryIdRef.current      = entry.id;
-    currentTitleRef.current = entry.title;
-    currentBodyRef.current  = entry.bodyJson;
-    setTitle(entry.title);
-    setBody(entry.bodyJson);
-    setWordCount(entry.bodyJson.trim() === '' ? 0 : entry.bodyJson.trim().split(/\s+/).length);
-    setSaveStatus('saved');
-  }, [entry.id, entry.title, entry.bodyJson]);
+    if (entryIdRef.current !== entry.id) {
+      entryIdRef.current      = entry.id;
+      currentTitleRef.current = entry.title;
+      currentBodyRef.current  = entry.bodyJson;
+      setTitle(entry.title);
+      setBody(entry.bodyJson);
+      setWordCount(entry.bodyJson.trim() === '' ? 0 : entry.bodyJson.trim().split(/\s+/).length);
+      setSaveStatus('saved');
+    }
+  }, [entry.id]);
+
+  // 2. Sync from database ONLY when saved and idle (prevents echo/overwrite while typing)
+  // This allows external updates (cloud sync) to appear while not editing.
+  useEffect(() => {
+    if (saveStatus === 'saved') {
+      if (entry.title !== title) {
+        setTitle(entry.title);
+        currentTitleRef.current = entry.title;
+      }
+      if (entry.bodyJson !== body) {
+        setBody(entry.bodyJson);
+        currentBodyRef.current = entry.bodyJson;
+        setWordCount(entry.bodyJson.trim() === '' ? 0 : entry.bodyJson.trim().split(/\s+/).length);
+      }
+    }
+  }, [entry.title, entry.bodyJson, saveStatus]);
 
   // Debounced auto-save: 400ms after last keystroke
   const handleBodyChange = (text: string) => {
