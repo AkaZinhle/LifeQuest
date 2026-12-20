@@ -126,7 +126,16 @@ export function computeTimelineLayout(
 
     // Event itself
     const duration = Math.max(evEnd - evStart, 1);
-    const evHeight = Math.max(duration * pxPerMin, MIN_BLOCK_HEIGHT);
+    
+    // UI Density optimization: blocks > 1 hour should not stretch the timeline out linearly.
+    // We compress the vertical scale for long-duration blocks.
+    let effectiveDuration = duration;
+    if (duration > 60) {
+      // Each minute after 60 only adds 0.3 pixels instead of 1.0 (relative to pxPerMin)
+      effectiveDuration = 60 + (duration - 60) * 0.3;
+    }
+    
+    const evHeight = Math.max(effectiveDuration * pxPerMin, MIN_BLOCK_HEIGHT);
     segments.push({
       type:       'event',
       startMin:   evStart,
@@ -172,12 +181,21 @@ export function computeTimelineLayout(
   // ── Hour labels ────────────────────────────────────────────────────────────
   const hourLabels: HourLabel[] = [];
   for (let min = 0; min < DAY_END_MIN; min += HOUR_LABEL_INTERVAL) {
-    const topPx = minutesToPx(min, segments, segmentTops);
-    hourLabels.push({
-      minutesMidnight: min,
-      topPx,
-      label: formatMinutes(min),
+    // Check if this hour label falls strictly inside any scheduled event
+    const isInsideEvent = scheduled.some((ev) => {
+      const evStart = Math.max(ev.startTime, DAY_START_MIN);
+      const evEnd   = Math.min(evStart + ev.durationMinutes, DAY_END_MIN);
+      return min > evStart && min < evEnd;
     });
+
+    if (!isInsideEvent) {
+      const topPx = minutesToPx(min, segments, segmentTops);
+      hourLabels.push({
+        minutesMidnight: min,
+        topPx,
+        label: formatMinutes(min),
+      });
+    }
   }
 
   // ── Now indicator ──────────────────────────────────────────────────────────
