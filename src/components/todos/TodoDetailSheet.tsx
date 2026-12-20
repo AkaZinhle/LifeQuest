@@ -47,6 +47,8 @@ const RECURRENCE_OPTIONS = [
   { label: 'Monthly', value: 'FREQ=MONTHLY' },
 ];
 
+import { scheduleNotification } from '../../services/notifications';
+
 // ─── Component ────────────────────────────────────────────────────────────────
 export function TodoDetailSheet({
   visible,
@@ -118,7 +120,7 @@ export function TodoDetailSheet({
     }
   }, [todo, visible]);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!title.trim()) return;
 
     const dayPlanConfig = {
@@ -151,6 +153,11 @@ export function TodoDetailSheet({
         dayPlan:       dayPlanConfig,
       } as CreateTodoParams);
     }
+
+    if (reminderAt && reminderAt > new Date()) {
+      await scheduleNotification(title.trim(), notes.trim() || 'Time for your quest!', reminderAt, todo?.id ?? 'new-todo');
+    }
+    
     onClose();
   };
 
@@ -165,8 +172,8 @@ export function TodoDetailSheet({
           exiting={SlideOutDown.duration(220)}
           style={styles.sheetWrap}
         >
-          <Pressable style={{ maxHeight: '100%' }}>
-            <GlassPanel padding={false} radius={24} accentBorder style={{ maxHeight: '100%' }}>
+          <Pressable style={{ maxHeight: '100%', flexShrink: 1 }} onPress={(e) => e.stopPropagation()}>
+            <GlassPanel padding={false} radius={24} accentBorder style={{ maxHeight: '100%', flexShrink: 1 }}>
               {/* Handle */}
               <View style={styles.handle}>
                 <View style={[styles.handleBar, { backgroundColor: t.bgPanelBorder }]} />
@@ -175,10 +182,14 @@ export function TodoDetailSheet({
               <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                 keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
+                style={{ flexShrink: 1 }}
               >
                 <ScrollView
+                  style={{ flexShrink: 1 }}
                   contentContainerStyle={styles.content}
                   keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="on-drag"
+                  nestedScrollEnabled={true}
                   showsVerticalScrollIndicator={true}
                 >
                 {/* Title */}

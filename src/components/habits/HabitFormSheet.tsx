@@ -14,6 +14,7 @@ import type Habit from '../../db/models/Habit';
 import type { HabitType } from '../../db/models/Habit';
 import type { CreateHabitParams } from '../../hooks/useHabits';
 import { FONTS, FONT_SIZE, SPACING, RADIUS } from '../../constants/theme';
+import { scheduleNotification, cancelNotification } from '../../services/notifications';
 
 // ─── Presets ──────────────────────────────────────────────────────────────────
 const HABIT_COLORS = [
@@ -137,9 +138,21 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
     }
   }, [habit, visible]);
 
-  const handleSave = () => {
+// ... inside HabitFormSheet component
+  const handleSave = async () => {
     if (!name.trim()) return;
     const finalRecur = reminderTime ? `${recur};REMINDER=${reminderTime}` : recur;
+    
+    // Convert reminderTime (HH:mm) to Date
+    let reminderDate: Date | null = null;
+    if (reminderTime) {
+       const [h, m] = reminderTime.split(':').map(Number);
+       reminderDate = new Date();
+       reminderDate.setHours(h, m, 0, 0);
+       // If in the past, move to tomorrow
+       if (reminderDate < new Date()) reminderDate.setDate(reminderDate.getDate() + 1);
+    }
+
     onSave({
       name:           name.trim(),
       icon,
@@ -155,6 +168,11 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
         durationMinutes: dayPlanDuration,
       },
     });
+
+    if (reminderDate) {
+      await scheduleNotification(name.trim(), 'Time for your habit!', reminderDate, habit?.id ?? 'new-habit');
+    }
+
     onClose();
   };
 
@@ -169,8 +187,8 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
           exiting={SlideOutDown.duration(220)}
           style={styles.sheetWrap}
         >
-          <Pressable style={{ maxHeight: '100%' }}>
-            <GlassPanel padding={false} radius={24} accentBorder style={{ maxHeight: '100%' }}>
+          <Pressable style={{ maxHeight: '100%', flexShrink: 1 }} onPress={(e) => e.stopPropagation()}>
+            <GlassPanel padding={false} radius={24} accentBorder style={{ maxHeight: '100%', flexShrink: 1 }}>
               <View style={styles.handle}>
                 <View style={[styles.handleBar, { backgroundColor: t.bgPanelBorder }]} />
               </View>
@@ -178,10 +196,14 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
               <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                 keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
+                style={{ flexShrink: 1 }}
               >
                 <ScrollView
+                  style={{ flexShrink: 1 }}
                   contentContainerStyle={styles.content}
                   keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="on-drag"
+                  nestedScrollEnabled={true}
                 >
                 <Text style={[styles.title, { color: t.accentGold }]}>
                   {isEditing ? 'Edit Habit' : 'New Habit'}
@@ -605,6 +627,7 @@ const styles = StyleSheet.create({
   sheetWrap: {
     margin:       SPACING[3],
     marginBottom: Platform.OS === 'ios' ? SPACING[6] : SPACING[4],
+    flex: 1,
     maxHeight:    '88%',
   },
   handle:    { alignItems: 'center', paddingTop: SPACING[2] },

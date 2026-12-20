@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View, Text, TextInput, ScrollView, TouchableOpacity,
-  Image, StyleSheet, Alert, Keyboard, KeyboardAvoidingView, Platform,
+  Image, StyleSheet, Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable,
 } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
@@ -186,49 +186,53 @@ export function EntryEditor({
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}
     >
-      {/* ── Toolbar ─────────────────────────────────────────────────────── */}
-      <View style={[styles.toolbar, { borderBottomColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}>
-        <ToolbarBtn icon="𝐁"  label="Bold"        onPress={() => setIsBold(!isBold)}     active={isBold}   />
-        <ToolbarBtn icon="𝘐"  label="Italic"      onPress={() => setIsItalic(!isItalic)} active={isItalic} />
-        <View style={[styles.toolDivider, { backgroundColor: t.bgPanelBorder }]} />
-        <ToolbarBtn icon="cool:camera" label="Add Photo"   onPress={() => onAttachImage(entry.id)} />
-        <ToolbarBtn icon="cool:microphone" label="Voice Note"  onPress={handleVoiceNote} locked={!isPremium} />
-        
-        <View style={{ flex: 1 }} />
+      <Pressable style={{ flex: 1 }} onPress={() => Keyboard.dismiss()} accessible={false}>
+        {/* ── Toolbar ─────────────────────────────────────────────────────── */}
+        <View style={[styles.toolbar, { borderBottomColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}>
+          <ToolbarBtn icon="𝐁"  label="Bold"        onPress={() => setIsBold(!isBold)}     active={isBold}   />
+          <ToolbarBtn icon="𝘐"  label="Italic"      onPress={() => setIsItalic(!isItalic)} active={isItalic} />
+          <View style={[styles.toolDivider, { backgroundColor: t.bgPanelBorder }]} />
+          <ToolbarBtn icon="cool:camera" label="Add Photo"   onPress={() => onAttachImage(entry.id)} />
+          <ToolbarBtn icon="cool:microphone" label="Voice Note"  onPress={handleVoiceNote} locked={!isPremium} />
+          
+          <View style={{ flex: 1 }} />
 
-        {/* Save status badge */}
-        <Text style={[styles.saveStatusText, { color: saveStatus === 'saving' ? t.accentGold : t.textMuted }]}>
-          {saveStatus === 'saving' ? 'Saving…' : 'Saved ✓'}
-        </Text>
+          {/* Save status badge */}
+          <Text style={[styles.saveStatusText, { color: saveStatus === 'saving' ? t.accentGold : t.textMuted }]}>
+            {saveStatus === 'saving' ? 'Saving…' : 'Saved ✓'}
+          </Text>
 
-        <ToolbarBtn icon="cool:trash" label="Delete"      onPress={handleDeleteConfirm} />
-      </View>
+          <ToolbarBtn icon="cool:trash" label="Delete"      onPress={handleDeleteConfirm} />
+        </View>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {/* ── Date header ───────────────────────────────────────────────── */}
-        <Text style={[styles.dateHeader, { color: t.textMuted }]}>
-          {dateLabel(entry.entryDate)}
-        </Text>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* ── Date header ───────────────────────────────────────────────── */}
+          <Text style={[styles.dateHeader, { color: t.textMuted }]}>
+            {dateLabel(entry.entryDate)}
+          </Text>
 
-        {/* ── Title ─────────────────────────────────────────────────────── */}
-        <TextInput
-          value={title}
-          onChangeText={handleTitleChange}
-          onBlur={handleBlur}
-          placeholder="Title (optional)"
-          placeholderTextColor={t.textMuted}
-          style={[styles.titleInput, { color: t.textPrimary }]}
-          multiline={false}
-          maxLength={100}
-          returnKeyType="next"
-        />
+          {/* ── Title ─────────────────────────────────────────────────────── */}
+          <TextInput
+            value={title}
+            onChangeText={handleTitleChange}
+            onBlur={handleBlur}
+            placeholder="Title (optional)"
+            placeholderTextColor={t.textMuted}
+            style={[styles.titleInput, { color: t.textPrimary }]}
+            multiline={false}
+            maxLength={100}
+            returnKeyType="next"
+          />
 
-        <GoldDivider margin={SPACING[2]} />
+          <GoldDivider margin={SPACING[2]} />
+          
+          {/* ... */}
 
         {/* ── Image attachments ─────────────────────────────────────────── */}
         {attachments.length > 0 && (
@@ -295,6 +299,7 @@ export function EntryEditor({
           {wordCount} {wordCount === 1 ? 'word' : 'words'}
         </Text>
       </ScrollView>
+      </Pressable>
     </KeyboardAvoidingView>
   );
 }
