@@ -186,16 +186,15 @@ export function useDayPlan(): UseDayPlanReturn {
             .fetch();
           const completedDates = completedLogs.map((l) => l.logDate);
           await habit.recalculateStreaks(completedDates);
-        } catch {
-          // Habit might have been deleted
+
+          // Force state update for the habit store
+          useHabitStore.getState().markCompleted(habitId);
+          useHabitStore.getState().setTodayValue(habitId, habit.targetValue);
+        } catch (e) {
+          console.error('[DayPlan] Habit completion failed:', e);
         }
       }
     });
-
-    if (ev.todoId?.startsWith('habit:')) {
-      const habitId = ev.todoId.replace('habit:', '');
-      useHabitStore.getState().markCompleted(habitId);
-    }
 
     const xpAmount = 20;  // Day plan events give a flat XP reward
     await grantXP({
