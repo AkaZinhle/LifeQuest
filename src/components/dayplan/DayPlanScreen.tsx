@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View, Text, TouchableOpacity, Modal,
   TextInput, Pressable, ScrollView, StyleSheet, Platform,
@@ -12,7 +12,7 @@ import { useDayPlanStore } from '../../store/useDayPlanStore';
 import { useDayPlan } from '../../hooks/useDayPlan';
 import { Timeline }  from './Timeline';
 import { InboxTray } from './InboxTray';
-import { AppIcon, GlassPanel, GoldDivider, DiamondIcon, IconPicker } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider, DiamondIcon, IconPicker, SheetTopBar, useSheetDrag } from '../ui';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS, SHADOW,
 } from '../../constants/theme';
@@ -33,6 +33,11 @@ const DURATION_PRESETS = [
   { label: '90m', value: 90 },
   { label: '2h',  value: 120 },
 ];
+
+const HOUR_VALUES   = Array.from({ length: 13 }, (_, i) => i); // 0–12
+const MINUTE_VALUES = Array.from({ length: 60 }, (_, i) => i); // 0–59
+const WHEEL_ITEM_H  = 40;
+const WHEEL_ROWS    = 3;
 
 const START_TIME_PRESETS = [
   { label: 'Inbox',    value: INBOX_START_TIME },
@@ -64,6 +69,80 @@ interface QuestOption {
   list?: TodoList;
 }
 
+// ─── Duration wheel column ────────────────────────────────────────────────────
+function WheelColumn({
+  label,
+  values,
+  selected,
+  onChange,
+  color,
+  textMuted,
+  borderColor,
+  bgCard,
+}: {
+  label:      string;
+  values:     number[];
+  selected:   number;
+  onChange:   (v: number) => void;
+  color:      string;
+  textMuted:  string;
+  borderColor: string;
+  bgCard:     string;
+}) {
+  const scrollRef = useRef<ScrollView>(null);
+  const selectedIndex = Math.max(0, values.indexOf(selected));
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: selectedIndex * WHEEL_ITEM_H, animated: false });
+  }, [selectedIndex]);
+
+  const commitOffset = (y: number) => {
+    const idx = Math.min(values.length - 1, Math.max(0, Math.round(y / WHEEL_ITEM_H)));
+    if (values[idx] !== selected) onChange(values[idx]);
+  };
+
+  return (
+    <View style={styles.wheelCol}>
+      <Text style={[styles.wheelLabel, { color: textMuted }]}>{label}</Text>
+      <View style={[styles.wheelBox, { borderColor, backgroundColor: bgCard }]}>
+        <View
+          pointerEvents="none"
+          style={[
+            styles.wheelHighlight,
+            { top: WHEEL_ITEM_H, borderColor: color, backgroundColor: `${color}14` },
+          ]}
+        />
+        <ScrollView
+          ref={scrollRef}
+          showsVerticalScrollIndicator={false}
+          snapToInterval={WHEEL_ITEM_H}
+          decelerationRate="fast"
+          nestedScrollEnabled
+          contentContainerStyle={{ paddingVertical: WHEEL_ITEM_H }}
+          onScrollEndDrag={(e) => commitOffset(e.nativeEvent.contentOffset.y)}
+          onMomentumScrollEnd={(e) => commitOffset(e.nativeEvent.contentOffset.y)}
+        >
+          {values.map((v) => {
+            const isSel = v === selected;
+            return (
+              <View key={v} style={styles.wheelItem}>
+                <Text
+                  style={[
+                    styles.wheelItemText,
+                    { color: isSel ? color : textMuted, fontFamily: isSel ? FONTS.bodyBold : FONTS.mono },
+                  ]}
+                >
+                  {String(v).padStart(2, '0')}
+                </Text>
+              </View>
+            );
+          })}
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
 // ─── Event form sheet ─────────────────────────────────────────────────────────
 function EventFormSheet({
   visible,
@@ -82,6 +161,7 @@ function EventFormSheet({
 }) {
   const t         = useTheme();
   const isEditing = !!event;
+  const { panHandlers, animatedStyle } = useSheetDrag(visible, onClose);
 
   const [tab,            setTab]            = useState<'custom' | 'quest' | 'habit'>('custom');
   const [title,          setTitle]          = useState('');
@@ -89,7 +169,7 @@ function EventFormSheet({
   const [color,          setColor]          = useState(EVENT_COLORS[0]);
   const [startTime,      setStartTime]      = useState<number>(INBOX_START_TIME);
   const [duration,       setDuration]       = useState(30);
-  const [customDurStr,   setCustomDurStr]   = useState('30');
+  const [customDurOpen,  setCustomDurOpen]  = useState(false);
   const [todoId,         setTodoId]         = useState('');
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [quests,         setQuests]         = useState<QuestOption[]>([]);
@@ -125,10 +205,10 @@ function EventFormSheet({
       setIcon(event.icon || 'cool:calendar');
       setColor(event.colorHex);
       setDuration(event.durationMinutes);
-      setCustomDurStr(String(event.durationMinutes));
       setStartTime(event.startTime);
       setTodoId(event.todoId || '');
       setTab(event.todoId?.startsWith('habit:') ? 'habit' : event.todoId ? 'quest' : 'custom');
+      setCustomDurOpen(false);
     } else {
       const nowMin = currentMinutes();
       const roundedStart = Math.min(1380, Math.ceil(nowMin / 30) * 30);
@@ -136,10 +216,10 @@ function EventFormSheet({
       setIcon('cool:calendar');
       setColor(EVENT_COLORS[0]);
       setDuration(30);
-      setCustomDurStr('30');
       setStartTime(roundedStart);
       setTodoId('');
       setTab('custom');
+      setCustomDurOpen(false);
     }
   }, [event, visible]);
 
@@ -158,7 +238,6 @@ function EventFormSheet({
     if (h.type === 'timer' && h.targetValue > 0) {
       const mins = Math.max(5, Math.round(h.targetValue / 60));
       setDuration(mins);
-      setCustomDurStr(String(mins));
     }
   };
 
@@ -178,6 +257,14 @@ function EventFormSheet({
 
   const isScheduled = startTime !== INBOX_START_TIME && startTime >= 0;
   const endTimeMinutes = isScheduled ? (startTime + duration) % 1440 : 0;
+  const isPresetDuration = DURATION_PRESETS.some((p) => p.value === duration);
+  const wheelHours   = Math.min(12, Math.floor(duration / 60));
+  const wheelMinutes = duration % 60;
+
+  const durationChipStyle = (active: boolean) => ({
+    backgroundColor: active ? `${color}22` : t.bgCard,
+    borderColor:     active ? color : t.bgPanelBorder,
+  });
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -185,13 +272,16 @@ function EventFormSheet({
         <Animated.View
           entering={SlideInDown.springify().damping(22)}
           exiting={SlideOutDown.duration(200)}
-          style={styles.sheetWrap}
+          style={[styles.sheetWrap, animatedStyle]}
         >
           <Pressable>
             <GlassPanel padding={false} radius={24} accentBorder>
-              <View style={styles.handle}>
-                <View style={[styles.handleBar, { backgroundColor: t.bgPanelBorder }]} />
-              </View>
+              <SheetTopBar
+                panHandlers={panHandlers}
+                onClose={onClose}
+                borderColor={t.bgPanelBorder}
+                iconColor={t.textMuted}
+              />
               <ScrollView
                 contentContainerStyle={styles.formContent}
                 keyboardShouldPersistTaps="handled"
@@ -468,39 +558,84 @@ function EventFormSheet({
                       key={p.value}
                       onPress={() => {
                         setDuration(p.value);
-                        setCustomDurStr(String(p.value));
+                        setCustomDurOpen(false);
                       }}
-                      style={[styles.durationChip, {
-                        backgroundColor: duration === p.value ? `${color}22` : t.bgCard,
-                        borderColor:     duration === p.value ? color : t.bgPanelBorder,
-                      }]}
+                      style={[styles.durationChip, durationChipStyle(duration === p.value)]}
                     >
                       <Text style={[styles.durationText, { color: duration === p.value ? color : t.textMuted }]}>
                         {p.label}
                       </Text>
                     </TouchableOpacity>
                   ))}
+                  <TouchableOpacity
+                    onPress={() => setCustomDurOpen((v) => !v)}
+                    style={[styles.durationChip, durationChipStyle(customDurOpen || !isPresetDuration)]}
+                  >
+                    <Text
+                      style={[
+                        styles.durationText,
+                        { color: (customDurOpen || !isPresetDuration) ? color : t.textMuted },
+                      ]}
+                    >
+                      Custom
+                    </Text>
+                  </TouchableOpacity>
                 </View>
 
-                {/* Custom Duration Input */}
-                <View style={styles.customDurRow}>
-                  <Text style={[styles.customDurLabel, { color: t.textMuted }]}>Custom minutes:</Text>
-                  <TextInput
-                    value={customDurStr}
-                    onChangeText={(val) => {
-                      setCustomDurStr(val);
-                      const num = parseInt(val, 10);
-                      if (!isNaN(num) && num > 0) {
-                        setDuration(num);
-                      }
-                    }}
-                    keyboardType="numeric"
-                    placeholder="30"
-                    placeholderTextColor={t.textMuted}
-                    style={[styles.customDurInput, { color: t.textPrimary, borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}
-                  />
-                  <Text style={[styles.customDurSuffix, { color: t.textMuted }]}>min</Text>
-                </View>
+                {/* Custom Hours + Minutes selector */}
+                {customDurOpen && (
+                  <View style={[styles.customDurPanel, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}>
+                    <Text style={[styles.customDurPreview, { color }]}>
+                      {formatDuration(duration)}
+                    </Text>
+                    <View style={styles.wheelRow}>
+                      <WheelColumn
+                        label="Hours"
+                        values={HOUR_VALUES}
+                        selected={wheelHours}
+                        onChange={(h) => setDuration(h * 60 + wheelMinutes)}
+                        color={color}
+                        textMuted={t.textMuted}
+                        borderColor={t.bgPanelBorder}
+                        bgCard={t.bgCard}
+                      />
+                      <Text style={[styles.wheelColon, { color: t.textMuted }]}>:</Text>
+                      <WheelColumn
+                        label="Minutes"
+                        values={MINUTE_VALUES}
+                        selected={wheelMinutes}
+                        onChange={(m) => setDuration(wheelHours * 60 + m)}
+                        color={color}
+                        textMuted={t.textMuted}
+                        borderColor={t.bgPanelBorder}
+                        bgCard={t.bgCard}
+                      />
+                    </View>
+
+                    <View style={[styles.customDurDivider, { backgroundColor: t.bgPanelBorder }]} />
+                    <Text style={[styles.customDurPresetsLabel, { color: t.textMuted }]}>Presets</Text>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: SPACING[2] }}
+                    >
+                      {DURATION_PRESETS.map((p) => {
+                        const isSelected = duration === p.value;
+                        return (
+                          <TouchableOpacity
+                            key={p.value}
+                            onPress={() => setDuration(p.value)}
+                            style={[styles.durationChip, durationChipStyle(isSelected)]}
+                          >
+                            <Text style={[styles.durationText, { color: isSelected ? color : t.textMuted }]}>
+                              {p.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+                )}
 
                 <GoldDivider margin={SPACING[3]} />
                 
@@ -867,28 +1002,66 @@ const styles = StyleSheet.create({
   durationRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING[2] },
   durationChip: { borderWidth: 1, borderRadius: RADIUS.full, paddingHorizontal: SPACING[3], paddingVertical: SPACING[1.5] },
   durationText: { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs },
-  customDurRow: {
-    flexDirection: 'row',
-    alignItems:    'center',
-    gap:           SPACING[2],
-  },
-  customDurLabel: {
-    fontFamily: FONTS.body,
-    fontSize:   FONT_SIZE.xs,
-  },
-  customDurInput: {
-    width:             60,
+  customDurPanel: {
     borderWidth:       1,
     borderRadius:      RADIUS.lg,
-    paddingHorizontal: SPACING[2],
-    paddingVertical:   SPACING[1],
-    fontFamily:        FONTS.mono,
-    fontSize:          FONT_SIZE.sm,
-    textAlign:         'center',
+    padding:           SPACING[3],
+    gap:               SPACING[2],
+    marginTop:         SPACING[1],
   },
-  customDurSuffix: {
-    fontFamily: FONTS.body,
-    fontSize:   FONT_SIZE.xs,
+  customDurPreview: {
+    fontFamily: FONTS.bodyBold,
+    fontSize:   FONT_SIZE.base,
+    textAlign:  'center',
+  },
+  wheelRow: {
+    flexDirection:  'row',
+    alignItems:     'flex-end',
+    justifyContent: 'center',
+    gap:            SPACING[3],
+  },
+  wheelCol:   { alignItems: 'center', gap: SPACING[1] },
+  wheelLabel: {
+    fontFamily:    FONTS.bodySemiBold,
+    fontSize:      FONT_SIZE.xs,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+  },
+  wheelBox: {
+    width:        72,
+    height:       WHEEL_ITEM_H * WHEEL_ROWS,
+    borderWidth:  1,
+    borderRadius: RADIUS.lg,
+    overflow:     'hidden',
+  },
+  wheelHighlight: {
+    position:      'absolute',
+    left:          0,
+    right:         0,
+    height:        WHEEL_ITEM_H,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    zIndex:        1,
+  },
+  wheelItem: {
+    height:         WHEEL_ITEM_H,
+    alignItems:     'center',
+    justifyContent: 'center',
+  },
+  wheelItemText: {
+    fontSize: FONT_SIZE.base,
+  },
+  wheelColon: {
+    fontFamily:    FONTS.bodyBold,
+    fontSize:      FONT_SIZE.xl,
+    paddingBottom: WHEEL_ITEM_H + (FONT_SIZE.base / 2),
+  },
+  customDurDivider: { height: 1, marginVertical: SPACING[1] },
+  customDurPresetsLabel: {
+    fontFamily:    FONTS.bodySemiBold,
+    fontSize:      FONT_SIZE.xs,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
   },
 
   formActions: { flexDirection: 'row', gap: SPACING[2], marginTop: SPACING[1] },

@@ -43,6 +43,7 @@ export default class Todo extends Model {
   @field('xp_reward')           xpReward!: number;
   @date('last_interacted_at')   lastInteractedAt!: Date;
   @field('is_stale_dismissed')  isStaleDismissed!: boolean;
+  @field('sort_order')          sortOrder!: number;
 
   @readonly @date('created_at') createdAt!: Date;
   @date('updated_at')           updatedAt!: Date;

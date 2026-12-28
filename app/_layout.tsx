@@ -63,8 +63,8 @@ function AppContent() {
       case 'dayplan':   return <DayPlanScreen />;
       case 'diary':     return <DiaryScreen />;
       case 'calendar':  return <CalendarScreen />;
-      case 'avatar':    return <AvatarScreen />;
-      case 'shop':      return <RewardShopScreen />;
+      case 'avatar':    return <AvatarScreen onOpenShop={() => setScreen('shop')} />;
+      case 'shop':      return <RewardShopScreen onBack={() => setScreen('avatar')} />;
       case 'xphistory': return <XPHistoryScreen />;
       case 'paywall':
         return (
@@ -85,7 +85,7 @@ function AppContent() {
     dayplan:   'Day Plan',
     calendar:  'Calendar',
     diary:     'Diary & Notes',
-    avatar:    'Avatar',
+    avatar:    'Profile',
     shop:      'Reward Shop',
     xphistory: 'XP History',
   };

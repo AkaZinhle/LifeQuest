@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View, Text, TextInput, ScrollView, TouchableOpacity,
   Image, StyleSheet, Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable,
+  NativeSyntheticEvent, TextInputSelectionChangeEventData, TextLayoutEventData,
 } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
@@ -52,6 +53,7 @@ function ToolbarBtn({
 interface EntryEditorProps {
   entry:        DiaryEntry;
   attachments:  DiaryAttachment[];
+  onBack?:      () => void;
   onUpdateBody:  (id: string, body: string) => void;
   onUpdateTitle: (id: string, title: string) => void;
   onAttachImage: (entryId: string) => void;
@@ -61,7 +63,7 @@ interface EntryEditorProps {
 
 // ─── EntryEditor ──────────────────────────────────────────────────────────────
 export function EntryEditor({
-  entry, attachments,
+  entry, attachments, onBack,
   onUpdateBody, onUpdateTitle, onAttachImage,
   onRemoveAttachment, onDelete,
 }: EntryEditorProps) {
@@ -82,6 +84,68 @@ export function EntryEditor({
   const currentTitleRef = useRef(entry.title);
   const currentBodyRef  = useRef(entry.bodyJson);
   const entryIdRef      = useRef(entry.id);
+
+  // ── Keyboard cursor tracking ───────────────────────────────────────────────
+  const scrollRef     = useRef<ScrollView>(null);
+  const scrollYRef    = useRef(0);
+  const [viewportH, setViewportH] = useState(0);
+  const [titleLayout, setTitleLayout] = useState({ y: 0, height: 0 });
+  const [bodyLayout, setBodyLayout] = useState({ y: 0, height: 0, width: 0 });
+  const [bodyLines, setBodyLines] = useState<{ y: number; height: number; text: string }[]>([]);
+  const [cursor, setCursor] = useState<{ field: 'title' | 'body'; end: number } | null>(null);
+
+  const handleBodyTextLayout = (e: NativeSyntheticEvent<TextLayoutEventData>) => {
+    setBodyLines(e.nativeEvent.lines.map((l) => ({ y: l.y, height: l.height, text: l.text })));
+  };
+
+  // Keep the cursor above the keyboard. Runs on typing, focus and keyboard resize.
+  useEffect(() => {
+    if (!cursor || viewportH === 0) return;
+    const MARGIN = 28;
+    let cursorTop = 0;
+    let cursorBottom = 0;
+
+    if (cursor.field === 'title') {
+      cursorTop    = titleLayout.y;
+      cursorBottom = titleLayout.y + titleLayout.height;
+    } else {
+      const lines = bodyLines;
+      let top: number | null = null;
+      let pos = 0;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const lineEnd = pos + line.text.length;
+        if (cursor.end <= lineEnd || i === lines.length - 1) {
+          top = bodyLayout.y + line.y;
+          cursorBottom = top + line.height;
+          // Trailing newlines that the mirror text does not report
+          if (i === lines.length - 1 && cursor.end > lineEnd) {
+            const extra = body.slice(lineEnd, cursor.end).split('\n').length - 1;
+            cursorBottom += Math.max(0, extra) * line.height;
+          }
+          break;
+        }
+        pos = lineEnd;
+        if (body[pos] === '\n') pos += 1; // hard line break
+      }
+      if (top === null) {
+        cursorBottom = bodyLayout.y + bodyLayout.height;
+        top = cursorBottom;
+      }
+      cursorTop = top;
+    }
+
+    const scrollY = scrollYRef.current;
+    let target: number | null = null;
+    if (cursorBottom > scrollY + viewportH - MARGIN) {
+      target = cursorBottom - viewportH + MARGIN;
+    } else if (cursorTop < scrollY + MARGIN) {
+      target = cursorTop - MARGIN;
+    }
+    if (target !== null) {
+      scrollRef.current?.scrollTo({ y: Math.max(0, target), animated: true });
+    }
+  }, [cursor, viewportH, titleLayout, bodyLayout, bodyLines, body]);
 
   // ── Sync local state ───────────────────────────────────────────────────────
 
@@ -189,6 +253,15 @@ export function EntryEditor({
       <Pressable style={{ flex: 1 }} onPress={() => Keyboard.dismiss()} accessible={false}>
         {/* ── Toolbar ─────────────────────────────────────────────────────── */}
         <View style={[styles.toolbar, { borderBottomColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}>
+          {onBack && (
+            <TouchableOpacity
+              onPress={onBack}
+              style={styles.backBtn}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <AppIcon name="cool:arrow-left" size={18} color={t.textPrimary} />
+            </TouchableOpacity>
+          )}
           <ToolbarBtn icon="𝐁"  label="Bold"        onPress={() => setIsBold(!isBold)}     active={isBold}   />
           <ToolbarBtn icon="𝘐"  label="Italic"      onPress={() => setIsItalic(!isItalic)} active={isItalic} />
           <View style={[styles.toolDivider, { backgroundColor: t.bgPanelBorder }]} />
@@ -206,11 +279,15 @@ export function EntryEditor({
         </View>
 
         <ScrollView
+          ref={scrollRef}
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onLayout={(e) => setViewportH(e.nativeEvent.layout.height)}
+          onScroll={(e) => { scrollYRef.current = e.nativeEvent.contentOffset.y; }}
         >
           {/* ── Date header ───────────────────────────────────────────────── */}
           <Text style={[styles.dateHeader, { color: t.textMuted }]}>
@@ -222,6 +299,9 @@ export function EntryEditor({
             value={title}
             onChangeText={handleTitleChange}
             onBlur={handleBlur}
+            onFocus={() => setCursor({ field: 'title', end: title.length })}
+            onSelectionChange={(e) => setCursor({ field: 'title', end: e.nativeEvent.selection.end })}
+            onLayout={(e) => setTitleLayout({ y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height })}
             placeholder="Title (optional)"
             placeholderTextColor={t.textMuted}
             style={[styles.titleInput, { color: t.textPrimary }]}
@@ -277,6 +357,14 @@ export function EntryEditor({
           value={body}
           onChangeText={handleBodyChange}
           onBlur={handleBlur}
+          onFocus={() => setCursor({ field: 'body', end: body.length })}
+          onSelectionChange={(e: NativeSyntheticEvent<TextInputSelectionChangeEventData>) =>
+            setCursor({ field: 'body', end: e.nativeEvent.selection.end })}
+          onLayout={(e) => setBodyLayout({
+            y: e.nativeEvent.layout.y,
+            height: e.nativeEvent.layout.height,
+            width: e.nativeEvent.layout.width,
+          })}
           placeholder="Write your thoughts…"
           placeholderTextColor={t.textMuted}
           style={[
@@ -293,6 +381,24 @@ export function EntryEditor({
           autoCorrect
           spellCheck
         />
+
+        {/* Invisible mirror text: measures body line positions for cursor scroll */}
+        <Text
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          onTextLayout={handleBodyTextLayout}
+          style={[
+            styles.bodyInput,
+            styles.mirror,
+            {
+              width:      bodyLayout.width || undefined,
+              fontWeight: isBold   ? '700' : '400',
+              fontStyle:  isItalic ? 'italic' : 'normal',
+            },
+          ]}
+        >
+          {body}
+        </Text>
 
         {/* Word count */}
         <Text style={[styles.wordCount, { color: t.textMuted }]}>
@@ -315,6 +421,10 @@ const styles = StyleSheet.create({
     paddingVertical:  SPACING[1],
     borderBottomWidth: 1,
     gap:              SPACING[1],
+  },
+  backBtn: {
+    padding:     SPACING[1],
+    marginRight: SPACING[1],
   },
   toolBtn: {
     width:        34,
@@ -409,6 +519,12 @@ const styles = StyleSheet.create({
     fontSize:     FONT_SIZE.md,
     lineHeight:   FONT_SIZE.md * 1.75,
     minHeight:    300,
+  },
+  mirror: {
+    position: 'absolute',
+    left:     0,
+    top:      0,
+    opacity:  0,
   },
   wordCount: {
     fontFamily:  FONTS.body,

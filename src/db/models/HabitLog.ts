@@ -21,6 +21,8 @@ export default class HabitLog extends Model {
   @field('value')       value!: number;
   /** true when value >= habit.target_value */
   @field('is_complete') isComplete!: boolean;
+  /** Optional short note for this day. One note per day; '' = none. */
+  @field('note')        note!: string;
 
   @readonly @date('created_at') createdAt!: Date;
 

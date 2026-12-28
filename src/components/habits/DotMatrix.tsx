@@ -14,6 +14,11 @@ interface DotMatrixProps {
    * index 29 = today. Matches the `historyDots[habitId]` shape from useHabits.
    */
   dots:       boolean[];
+  /**
+   * Optional 30-element array. True = a scheduled day with no log that sits
+   * between two completed days. Rendered as an outlined dot.
+   */
+  missed?:    boolean[];
   color:      string;
   /** Dot diameter in px. Default 8. */
   dotSize?:   number;
@@ -27,6 +32,7 @@ interface DotMatrixProps {
 // ─── Single dot ───────────────────────────────────────────────────────────────
 function Dot({
   filled,
+  missed,
   color,
   size,
   delay,
@@ -34,6 +40,7 @@ function Dot({
   isToday,
 }: {
   filled:    boolean;
+  missed:    boolean;
   color:     string;
   size:      number;
   delay:     number;
@@ -59,11 +66,11 @@ function Dot({
           width:        size,
           height:       size,
           borderRadius: RADIUS.full,
-          backgroundColor: filled ? color : theme.bgCard,
-          // Today dot: slightly larger + ring
-          borderWidth:  isToday ? 1.5 : 0,
-          borderColor:  isToday ? color : 'transparent',
-          opacity:      filled ? 1 : 0.35,
+          backgroundColor: filled ? color : missed ? `${color}33` : theme.bgCard,
+          // Today dot: slightly larger + ring; missed dot: outline ring
+          borderWidth:  (isToday || missed) ? 1.5 : 0,
+          borderColor:  (isToday || missed) ? color : 'transparent',
+          opacity:      filled ? 1 : missed ? 0.95 : 0.35,
         },
         animStyle,
       ]}
@@ -74,6 +81,7 @@ function Dot({
 // ─── DotMatrix ────────────────────────────────────────────────────────────────
 export function DotMatrix({
   dots,
+  missed,
   color,
   dotSize  = 8,
   gap      = 4,
@@ -87,12 +95,19 @@ export function DotMatrix({
     return arr.slice(-30);
   }, [dots]);
 
+  const missedNorm = useMemo(() => {
+    const arr = missed ? [...missed] : [];
+    while (arr.length < 30) arr.unshift(false);
+    return arr.slice(-30);
+  }, [missed]);
+
   return (
     <View style={[styles.grid, { gap }, style]}>
       {normalized.map((filled, i) => (
         <Dot
           key={i}
           filled={filled}
+          missed={!filled && !!missedNorm[i]}
           color={color}
           size={dotSize}
           delay={animated ? i * 15 : 0}

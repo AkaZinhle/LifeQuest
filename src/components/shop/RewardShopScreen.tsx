@@ -27,8 +27,13 @@ const STARTER_REWARDS: CreateItemParams[] = [
   { name: 'Coffee Shop Visit', icon: 'cool:coffee', description: 'Treat yourself',         coinCost: 100 },
 ];
 
+interface RewardShopScreenProps {
+  /** When set, a back arrow is shown in the header. */
+  onBack?: () => void;
+}
+
 // ─── Screen ───────────────────────────────────────────────────────────────────
-export function RewardShopScreen() {
+export function RewardShopScreen({ onBack }: RewardShopScreenProps) {
   const t          = useTheme();
   const coins      = useUserStore((s) => s.coins);
   const userLevel  = useUserStore((s) => s.level);
@@ -36,13 +41,14 @@ export function RewardShopScreen() {
   const {
     items, purchases, loading,
     maxSlots, availableSlots, nextSlotAtLevel, canAddReward,
-    createItem, updateItem, archiveItem, deleteItem,
+    createItem, updateItem, archiveItem, deleteItem, reorderItems,
     purchaseItem, totalSpent, recentPurchases,
   } = useShop();
 
   const [formOpen,    setFormOpen]    = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ShopItem | null>(null);
+  const [manageMode,  setManageMode]  = useState(false);
 
   // ── Seed starter rewards on first visit ───────────────────────────────────
   const seedStarters = useCallback(async () => {
@@ -108,16 +114,23 @@ export function RewardShopScreen() {
     return purchaseItem(item);
   }, [purchaseItem]);
 
-  // ── Sorted items: affordable first, then by coin cost ────────────────────
-  const sortedItems = useMemo(() =>
-    [...items].sort((a, b) => {
-      const aAfford = coins >= a.coinCost ? 0 : 1;
-      const bAfford = coins >= b.coinCost ? 0 : 1;
-      if (aAfford !== bAfford) return aAfford - bAfford;
-      return a.coinCost - b.coinCost;
-    }),
-    [items, coins]
+  // ── Items in the user's manual order ─────────────────────────────────────
+  const orderedItems = useMemo(() =>
+    [...items].sort((a, b) =>
+      ((a.sortOrder ?? 0) - (b.sortOrder ?? 0)) || (a.createdAt.getTime() - b.createdAt.getTime())
+    ),
+    [items]
   );
+
+  // Move one reward up or down and save the new order.
+  const handleMove = useCallback(async (id: string, dir: -1 | 1) => {
+    const ids = orderedItems.map((i) => i.id);
+    const index = ids.indexOf(id);
+    const target = index + dir;
+    if (index < 0 || target < 0 || target >= ids.length) return;
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    await reorderItems(ids);
+  }, [orderedItems, reorderItems]);
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
@@ -126,6 +139,15 @@ export function RewardShopScreen() {
       {/* ── Header ─────────────────────────────────────────────────────── */}
       <GlassPanel noBlur style={styles.header} padding={SPACING[4]}>
         <View style={styles.headerTop}>
+          {onBack && (
+            <TouchableOpacity
+              onPress={onBack}
+              style={[styles.historyBtn, { borderColor: t.bgPanelBorder }]}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <AppIcon name="cool:arrow-left" size={16} color={t.textPrimary} />
+            </TouchableOpacity>
+          )}
           {/* Title + diamond */}
           <DiamondIcon size="md" color={t.accentGold}>
             <AppIcon name="cool:shopping-cart" size={14} color="#1A1628" />
@@ -138,6 +160,27 @@ export function RewardShopScreen() {
               Create & redeem your own custom real-life rewards
             </Text>
           </View>
+          {/* Edit store toggle */}
+          <TouchableOpacity
+            onPress={() => setManageMode((v) => !v)}
+            style={[
+              styles.manageToggle,
+              {
+                borderColor:     t.accentGold,
+                backgroundColor: manageMode ? t.accentGold : 'transparent',
+              },
+            ]}
+            activeOpacity={0.8}
+          >
+            <AppIcon
+              name={manageMode ? 'cool:check' : 'cool:pencil'}
+              size={12}
+              color={manageMode ? '#1A1628' : t.accentGold}
+            />
+            <Text style={[styles.manageToggleText, { color: manageMode ? '#1A1628' : t.accentGold }]}>
+              {manageMode ? 'Done' : 'Edit Store'}
+            </Text>
+          </TouchableOpacity>
           {/* History button */}
           <TouchableOpacity
             onPress={() => setHistoryOpen(true)}
@@ -184,17 +227,32 @@ export function RewardShopScreen() {
         </View>
       </GlassPanel>
 
+      {/* Manage mode hint */}
+      {manageMode && (
+        <View style={[styles.manageBanner, { backgroundColor: `${t.accentGold}18`, borderColor: t.accentGold }]}>
+          <AppIcon name="cool:pencil" size={14} color={t.accentGold} />
+          <Text style={[styles.manageBannerText, { color: t.accentGold }]}>
+            Edit, delete or move rewards up and down
+          </Text>
+        </View>
+      )}
+
       {/* ── Reward list ─────────────────────────────────────────────────── */}
       <FlatList
-        data={sortedItems}
+        data={orderedItems}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <ShopItemCard
             item={item}
             onPurchase={handlePurchase}
             onEdit={handleEdit}
             onDelete={handleDelete}
             purchaseCount={purchaseCountMap[item.id] ?? 0}
+            manageMode={manageMode}
+            canMoveUp={index > 0}
+            canMoveDown={index < orderedItems.length - 1}
+            onMoveUp={() => handleMove(item.id, -1)}
+            onMoveDown={() => handleMove(item.id, 1)}
           />
         )}
         contentContainerStyle={styles.listContent}
@@ -288,6 +346,35 @@ const styles = StyleSheet.create({
   headerTitle: { fontFamily: FONTS.displayBold, fontSize: FONT_SIZE.base, letterSpacing: LETTER_SPACING.widest },
   headerSub:   { fontFamily: FONTS.body, fontSize: FONT_SIZE.xs, marginTop: 2 },
   historyBtn:  { width: 36, height: 36, borderRadius: RADIUS.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  manageToggle: {
+    flexDirection:     'row',
+    alignItems:        'center',
+    gap:               4,
+    height:            36,
+    borderRadius:      RADIUS.lg,
+    borderWidth:       1,
+    paddingHorizontal: SPACING[2.5],
+  },
+  manageToggleText: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize:   FONT_SIZE.xs,
+  },
+  manageBanner: {
+    flexDirection:     'row',
+    alignItems:        'center',
+    gap:               SPACING[2],
+    marginHorizontal:  SPACING[4],
+    marginTop:         SPACING[3],
+    paddingHorizontal: SPACING[3],
+    paddingVertical:   SPACING[2],
+    borderRadius:      RADIUS.lg,
+    borderWidth:       1,
+  },
+  manageBannerText: {
+    flex:       1,
+    fontFamily: FONTS.bodySemiBold,
+    fontSize:   FONT_SIZE.xs,
+  },
 
   balanceRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING[3] },
   balanceLabel: { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs, letterSpacing: 1.5, textTransform: 'uppercase' },

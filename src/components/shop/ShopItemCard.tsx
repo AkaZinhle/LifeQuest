@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  View, Text, TouchableOpacity, StyleSheet, Vibration,
+  View, Text, TouchableOpacity, StyleSheet, Vibration, Alert,
 } from 'react-native';
 import Animated, {
   useSharedValue, useAnimatedStyle,
@@ -23,6 +23,12 @@ interface ShopItemCardProps {
   onEdit:       (item: ShopItem) => void;
   onDelete:     (id: string) => void;
   purchaseCount: number;   // How many times bought — shown as a subtle badge
+  /** When true, show edit, delete and move controls instead of buying. */
+  manageMode?:  boolean;
+  canMoveUp?:   boolean;
+  canMoveDown?: boolean;
+  onMoveUp?:    () => void;
+  onMoveDown?:  () => void;
 }
 
 // ─── ShopItemCard ─────────────────────────────────────────────────────────────
@@ -32,6 +38,11 @@ export function ShopItemCard({
   onEdit,
   onDelete,
   purchaseCount,
+  manageMode = false,
+  canMoveUp = false,
+  canMoveDown = false,
+  onMoveUp,
+  onMoveDown,
 }: ShopItemCardProps) {
   const t          = useTheme();
   const coins      = useUserStore((s) => s.coins);
@@ -93,6 +104,68 @@ export function ShopItemCard({
 
   const pressIn  = () => { scale.value = withSpring(0.97, { damping: 14 }); };
   const pressOut = () => { if (!isPurchasing) scale.value = withSpring(1.0, { damping: 12 }); };
+
+  const handleDeletePress = () => {
+    Alert.alert(
+      `Delete "${item.name}"?`,
+      'Are you sure you want to delete this custom reward? This action cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => onDelete(item.id) },
+      ]
+    );
+  };
+
+  // ── Manage mode: edit, delete and move controls ────────────────────────────
+  if (manageMode) {
+    return (
+      <Animated.View entering={FadeIn.duration(200)} style={styles.wrapper}>
+        <View style={[styles.card, { backgroundColor: t.bgCard, borderColor: t.bgPanelBorder }]}>
+          <View style={[styles.iconWrap, { backgroundColor: `${t.interactive}15` }]}>
+            <AppIcon name={item.icon || 'cool:gift'} size={26} color={t.accentGold} />
+          </View>
+
+          <View style={styles.content}>
+            <Text style={[styles.name, { color: t.textPrimary }]} numberOfLines={1}>
+              {item.name}
+            </Text>
+            <Text style={[styles.desc, { color: t.accentGold }]} numberOfLines={1}>
+              ◆ {item.coinCost.toLocaleString()} coins
+            </Text>
+          </View>
+
+          <View style={styles.manageControls}>
+            <TouchableOpacity
+              onPress={onMoveUp}
+              disabled={!canMoveUp}
+              style={[styles.manageBtn, { borderColor: t.bgPanelBorder, opacity: canMoveUp ? 1 : 0.3 }]}
+            >
+              <AppIcon name="cool:chevron-up" size={14} color={t.textSecondary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={onMoveDown}
+              disabled={!canMoveDown}
+              style={[styles.manageBtn, { borderColor: t.bgPanelBorder, opacity: canMoveDown ? 1 : 0.3 }]}
+            >
+              <AppIcon name="cool:chevron-down" size={14} color={t.textSecondary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => onEdit(item)}
+              style={[styles.manageBtn, { borderColor: t.accentGold }]}
+            >
+              <AppIcon name="cool:pencil" size={14} color={t.accentGold} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleDeletePress}
+              style={[styles.manageBtn, { borderColor: t.accentRed }]}
+            >
+              <AppIcon name="cool:trash" size={14} color={t.accentRed} />
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Animated.View>
+    );
+  }
 
   return (
     <Animated.View
@@ -232,6 +305,20 @@ const styles = StyleSheet.create({
   name:    { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.base },
   desc:    { fontFamily: FONTS.body, fontSize: FONT_SIZE.xs, lineHeight: 16 },
   right:   { alignItems: 'flex-end', gap: SPACING[1], flexShrink: 0 },
+  manageControls: {
+    flexDirection: 'row',
+    alignItems:    'center',
+    gap:           6,
+    flexShrink:    0,
+  },
+  manageBtn: {
+    width:          32,
+    height:         32,
+    borderRadius:   RADIUS.full,
+    borderWidth:    1,
+    alignItems:     'center',
+    justifyContent: 'center',
+  },
   costChip: {
     flexDirection:    'row',
     alignItems:       'center',

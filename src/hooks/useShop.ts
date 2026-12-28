@@ -36,6 +36,8 @@ interface UseShopReturn {
   updateItem:   (id: string, params: Partial<CreateItemParams>) => Promise<void>;
   archiveItem:  (id: string) => Promise<void>;
   deleteItem:   (id: string) => Promise<void>;
+  /** Writes the given id order into shop_items.sort_order. */
+  reorderItems: (orderedIds: string[]) => Promise<void>;
   purchaseItem: (item: ShopItem) => Promise<PurchaseResult>;
 
   // Derived
@@ -65,7 +67,11 @@ export function useShop(): UseShopReturn {
       .query(Q.where('is_archived', false), Q.sortBy('created_at', Q.asc))
       .observe()
       .subscribe((results) => {
-        setItems(results);
+        // Manual order (sort_order asc), oldest first on ties.
+        const sorted = [...results].sort((a, b) =>
+          ((a.sortOrder ?? 0) - (b.sortOrder ?? 0)) || (a.createdAt.getTime() - b.createdAt.getTime())
+        );
+        setItems(sorted);
         setLoading(false);
       });
     return () => sub.unsubscribe();
@@ -85,12 +91,18 @@ export function useShop(): UseShopReturn {
   // ── Item CRUD ──────────────────────────────────────────────────────────────
   const createItem = useCallback(async (params: CreateItemParams): Promise<ShopItem> => {
     return database.write(async () => {
+      // New rewards go to the bottom of the manual order.
+      const siblings = await collections.shopItems
+        .query(Q.where('is_archived', false))
+        .fetch();
+      const maxOrder = siblings.reduce((m, s) => Math.max(m, s.sortOrder ?? 0), 0);
       return collections.shopItems.create((item) => {
         item.name        = params.name;
         item.description = params.description ?? '';
         item.icon        = params.icon ?? 'cool:gift';
         item.coinCost    = params.coinCost;
         item.isArchived  = false;
+        item.sortOrder   = maxOrder + 1;
       });
     });
   }, []);
@@ -118,6 +130,19 @@ export function useShop(): UseShopReturn {
     await database.write(async () => {
       const item = await collections.shopItems.find(id);
       await item.destroyPermanently();
+    });
+  }, []);
+
+  const reorderItems = useCallback(async (orderedIds: string[]) => {
+    await database.write(async () => {
+      const rows = await collections.shopItems.query(Q.where('id', Q.oneOf(orderedIds))).fetch();
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      for (let i = 0; i < orderedIds.length; i++) {
+        const item = byId.get(orderedIds[i]);
+        if (item && item.sortOrder !== i) {
+          await item.update((it) => { it.sortOrder = i; });
+        }
+      }
     });
   }, []);
 
@@ -173,7 +198,7 @@ export function useShop(): UseShopReturn {
   return {
     items, purchases, loading, purchasesLoading,
     maxSlots, availableSlots, nextSlotAtLevel, canAddReward,
-    createItem, updateItem, archiveItem, deleteItem,
+    createItem, updateItem, archiveItem, deleteItem, reorderItems,
     purchaseItem,
     totalSpent, recentPurchases,
   };

@@ -12,6 +12,7 @@ import { useDayPlanStore } from '../../store/useDayPlanStore';
 import { TimelineBlock } from './TimelineBlock';
 import {
   computeTimelineLayout,
+  computeBlockHeight,
   BASE_PX_PER_MIN,
   formatMinutes,
   pxToSnappedMinutes,
@@ -162,7 +163,7 @@ export function Timeline({
     : null;
 
   const ghostHeightPx = draggingEvent
-    ? Math.max(draggingEvent.durationMinutes * BASE_PX_PER_MIN, 36)
+    ? computeBlockHeight(draggingEvent.durationMinutes, BASE_PX_PER_MIN)
     : 36;
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -185,7 +186,9 @@ export function Timeline({
             <Text style={[styles.hourLabel, { color: t.textMuted }]}>
               {label.label}
             </Text>
-            <View style={[styles.hourLine, { backgroundColor: t.bgPanelBorder }]} />
+            {label.showLine && (
+              <View style={[styles.hourLine, { backgroundColor: t.bgPanelBorder }]} />
+            )}
           </View>
         ))}
 

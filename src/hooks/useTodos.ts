@@ -15,6 +15,12 @@ export interface DayPlanLinkParams {
   durationMinutes?: number;
 }
 
+/** One checklist row sent from the quest form. No id = new item. */
+export interface ChecklistItemInput {
+  id?:    string;
+  title:  string;
+}
+
 export interface CreateTodoParams {
   listId:          string;
   title:           string;
@@ -26,6 +32,7 @@ export interface CreateTodoParams {
   recurrenceRule?: string;
   parentTodoId?:   string;
   dayPlan?:        DayPlanLinkParams;
+  checklist?:      ChecklistItemInput[];
 }
 
 export interface UpdateTodoParams {
@@ -38,6 +45,7 @@ export interface UpdateTodoParams {
   recurrenceRule?: string;
   listId?:         string;
   dayPlan?:        DayPlanLinkParams;
+  checklist?:      ChecklistItemInput[];
 }
 
 export interface CreateListParams {
@@ -67,11 +75,14 @@ interface UseTodosReturn {
   todos:             Todo[];
   todosLoading:      boolean;
   subtasksFor:       (parentId: string) => Todo[];
+  /** Replaces a quest's checklist with the given items (create, rename, delete). */
+  saveChecklistItems: (parentId: string, items: ChecklistItemInput[]) => Promise<void>;
   createTodo:        (params: CreateTodoParams) => Promise<Todo>;
   updateTodo:        (id: string, params: UpdateTodoParams) => Promise<void>;
   completeTodo:      (id: string) => Promise<{ xpGained: number; coinsGained: number }>;
   uncompleteTodo:    (id: string) => Promise<void>;
   deleteTodo:        (id: string) => Promise<void>;
+  reorderTodos:      (orderedIds: string[]) => Promise<void>;
   moveTodo:          (id: string, toListId: string) => Promise<void>;
   touchTodo:         (id: string) => Promise<void>;   // Updates last_interacted_at
 
@@ -86,6 +97,7 @@ export function useTodos(): UseTodosReturn {
   const [listsLoading, setListsLoading] = useState(true);
   const [activeListId, setActiveListId] = useState<string | null>(null);
   const [todos, setTodos]             = useState<Todo[]>([]);
+  const [allSubtasks, setAllSubtasks] = useState<Todo[]>([]);
   const [todosLoading, setTodosLoading] = useState(false);
 
   const grantXP = useUserStore((s) => s.grantXP);
@@ -110,28 +122,38 @@ export function useTodos(): UseTodosReturn {
   useEffect(() => {
     if (!activeListId) {
       setTodos([]);
+      setAllSubtasks([]);
       return;
     }
     setTodosLoading(true);
     const subscription = collections.todos
-      .query(
-        Q.where('list_id', activeListId),
-        Q.where('parent_todo_id', ''),  // Top-level only; subtasks fetched separately
-        Q.sortBy('created_at', Q.desc),
-      )
-      .observe()
+      .query(Q.where('list_id', activeListId))
+      .observeWithColumns([
+        'title', 'icon', 'notes', 'is_completed', 'priority', 'due_date',
+        'reminder_at', 'recurrence_rule', 'xp_reward', 'last_interacted_at',
+        'is_stale_dismissed', 'sort_order',
+      ])
       .subscribe((results) => {
-        setTodos(results);
+        // Top-level quests: manual order (sort_order asc), newer first on ties.
+        const topLevel = results.filter((t) => !t.parentTodoId);
+        const sorted = [...topLevel].sort((a, b) =>
+          (a.sortOrder - b.sortOrder) || (b.createdAt.getTime() - a.createdAt.getTime())
+        );
+        // Checklist items (subtasks) are kept separate so they never show as quests.
+        const nested = results
+          .filter((t) => !!t.parentTodoId)
+          .sort((a, b) => (a.sortOrder - b.sortOrder) || (a.createdAt.getTime() - b.createdAt.getTime()));
+        setTodos(sorted);
+        setAllSubtasks(nested);
         setTodosLoading(false);
       });
     return () => subscription.unsubscribe();
   }, [activeListId]);
 
-  // ── Subtasks ───────────────────────────────────────────────────────────────
-  // Pre-fetched into the todos array; this filters client-side for perf
+  // ── Checklist items (subtasks) ─────────────────────────────────────────────
   const subtasksFor = useCallback(
-    (parentId: string) => todos.filter((t) => t.parentTodoId === parentId),
-    [todos]
+    (parentId: string) => allSubtasks.filter((t) => t.parentTodoId === parentId),
+    [allSubtasks]
   );
 
   // ── List CRUD ──────────────────────────────────────────────────────────────
@@ -179,18 +201,25 @@ export function useTodos(): UseTodosReturn {
   const createTodo = useCallback(async (params: CreateTodoParams): Promise<Todo> => {
     const priority = params.priority ?? 'none';
     const todo = await database.write(async () => {
+      // New quests go to the top of the manual order.
+      const siblings = await collections.todos
+        .query(Q.where('list_id', params.listId), Q.where('parent_todo_id', params.parentTodoId ?? ''))
+        .fetch();
+      const minOrder = siblings.reduce((m, s) => Math.min(m, s.sortOrder), 0);
       return collections.todos.create((t) => {
         t.listId          = params.listId;
         t.parentTodoId    = params.parentTodoId ?? '';
+        t.sortOrder       = minOrder - 1;
         t.title           = params.title;
-        t.icon            = params.icon ?? 'cool:target';
+        t.icon            = params.icon ?? (params.parentTodoId ? 'cool:checkbox' : 'cool:target');
         t.notes           = params.notes ?? '';
         t.isCompleted     = false;
         t.priority        = priority;
         t.dueDate         = params.dueDate ?? null;
         t.reminderAt      = params.reminderAt ?? null;
         t.recurrenceRule  = params.recurrenceRule ?? '';
-        t.xpReward        = XP_BY_PRIORITY[priority];
+        // Checklist items never give XP.
+        t.xpReward        = params.parentTodoId ? 0 : XP_BY_PRIORITY[priority];
         t.lastInteractedAt = new Date();
         t.isStaleDismissed = false;
       });
@@ -289,9 +318,55 @@ export function useTodos(): UseTodosReturn {
     });
   }, []);
 
+  const saveChecklistItems = useCallback(async (parentId: string, items: ChecklistItemInput[]) => {
+    await database.write(async () => {
+      const parent   = await collections.todos.find(parentId);
+      const existing = await collections.todos
+        .query(Q.where('parent_todo_id', parentId))
+        .fetch();
+      const clean = items
+        .map((i) => ({ id: i.id, title: i.title.trim() }))
+        .filter((i) => i.title.length > 0);
+      const keepIds = new Set(clean.filter((i) => i.id).map((i) => i.id as string));
+
+      for (const row of existing) {
+        if (!keepIds.has(row.id)) await row.destroyPermanently();
+      }
+
+      let order = existing.reduce((m, r) => Math.max(m, r.sortOrder), -1);
+      for (const item of clean) {
+        if (item.id) {
+          const row = existing.find((r) => r.id === item.id);
+          if (row && row.title !== item.title) {
+            await row.update((r) => { r.title = item.title; r.lastInteractedAt = new Date(); });
+          }
+        } else {
+          order += 1;
+          await collections.todos.create((t) => {
+            t.listId           = parent.listId;
+            t.parentTodoId     = parentId;
+            t.sortOrder        = order;
+            t.title            = item.title;
+            t.icon             = 'cool:checkbox';
+            t.notes            = '';
+            t.isCompleted      = false;
+            t.priority         = 'none';
+            t.dueDate          = null;
+            t.reminderAt       = null;
+            t.recurrenceRule   = '';
+            t.xpReward         = 0;
+            t.lastInteractedAt = new Date();
+            t.isStaleDismissed = false;
+          });
+        }
+      }
+    });
+  }, []);
+
   const completeTodo = useCallback(async (id: string) => {
     const todo = await collections.todos.find(id);
-    const xpAmount = todo.xpReward;
+    // Checklist items (subtasks) give no XP.
+    const xpAmount = todo.isSubtask ? 0 : todo.xpReward;
 
     await database.write(async () => {
       await todo.update((t) => {
@@ -314,6 +389,10 @@ export function useTodos(): UseTodosReturn {
         await ev.update((e) => { e.isCompleted = true; });
       }
     });
+
+    if (xpAmount <= 0) {
+      return { xpGained: 0, coinsGained: 0 };
+    }
 
     const result = await grantXP({
       xpAmount,
@@ -354,6 +433,20 @@ export function useTodos(): UseTodosReturn {
     });
   }, []);
 
+  /** Writes the given id order into todos.sort_order. */
+  const reorderTodos = useCallback(async (orderedIds: string[]) => {
+    await database.write(async () => {
+      const rows = await collections.todos.query(Q.where('id', Q.oneOf(orderedIds))).fetch();
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      for (let i = 0; i < orderedIds.length; i++) {
+        const todo = byId.get(orderedIds[i]);
+        if (todo && todo.sortOrder !== i) {
+          await todo.update((t) => { t.sortOrder = i; });
+        }
+      }
+    });
+  }, []);
+
   const moveTodo = useCallback(async (id: string, toListId: string) => {
     await database.write(async () => {
       const todo = await collections.todos.find(id);
@@ -376,9 +469,9 @@ export function useTodos(): UseTodosReturn {
   return {
     lists, listsLoading, activeListId, setActiveListId,
     createList, updateList, deleteList,
-    todos, todosLoading, subtasksFor,
+    todos, todosLoading, subtasksFor, saveChecklistItems,
     createTodo, updateTodo, completeTodo, uncompleteTodo,
-    deleteTodo, moveTodo, touchTodo,
+    deleteTodo, reorderTodos, moveTodo, touchTodo,
     completedCount, totalCount, overdueCount,
   };
 }

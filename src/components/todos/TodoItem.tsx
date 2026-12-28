@@ -44,6 +44,8 @@ interface TodoItemProps {
   onAddSubtask:     (parentId: string, title: string) => void;
   isExpanded:       boolean;
   onToggleExpand:   (id: string) => void;
+  /** When true, swipe-to-delete is off and a drag handle is shown. */
+  reorderMode?:     boolean;
 }
 
 // ─── Checkbox ─────────────────────────────────────────────────────────────────
@@ -103,6 +105,7 @@ export function TodoItem({
   onAddSubtask,
   isExpanded,
   onToggleExpand,
+  reorderMode = false,
 }: TodoItemProps) {
   const t                = useTheme();
   const checkboxRef      = useRef<View>(null);
@@ -178,6 +181,7 @@ export function TodoItem({
 
       {/* Main row */}
       <SwipeToDelete
+        enabled={!reorderMode}
         confirmTitle={`Delete "${todo.title}"?`}
         confirmMessage="Are you sure you want to delete this quest? This action cannot be undone."
         onDelete={() => onDelete(todo.id)}
@@ -197,6 +201,10 @@ export function TodoItem({
               rowStyle,
             ]}
           >
+            {reorderMode && (
+              <AppIcon name="cool:drag-vertical" size={16} color={t.textMuted} />
+            )}
+
             {/* Checkbox */}
             <View ref={checkboxRef}>
               <AnimatedCheckbox
@@ -250,7 +258,7 @@ export function TodoItem({
                 {subtasks.length > 0 && (
                   <TouchableOpacity onPress={() => onToggleExpand(todo.id)}>
                     <Text style={[styles.metaText, { color: t.interactive }]}>
-                      {subtasks.filter((s) => s.isCompleted).length}/{subtasks.length} subtasks{' '}
+                      Checklist {subtasks.filter((s) => s.isCompleted).length}/{subtasks.length}{' '}
                       {isExpanded ? '▲' : '▼'}
                     </Text>
                   </TouchableOpacity>
@@ -274,7 +282,7 @@ export function TodoItem({
         />
       )}
 
-      {/* Subtasks (expanded) */}
+      {/* Checklist (expanded) */}
       {isExpanded && subtasks.length > 0 && (
         <Animated.View
           entering={FadeIn.duration(200)}
@@ -284,7 +292,7 @@ export function TodoItem({
             <SwipeToDelete
               key={sub.id}
               confirmTitle={`Delete "${sub.title}"?`}
-              confirmMessage="Are you sure you want to delete this subtask?"
+              confirmMessage="Are you sure you want to delete this checklist item?"
               onDelete={() => onDelete(sub.id)}
               radius={RADIUS.md}
               style={{ marginBottom: SPACING[1] }}
@@ -295,7 +303,6 @@ export function TodoItem({
                   color={accentColor}
                   onPress={() => sub.isCompleted ? onUncomplete(sub.id) : onComplete(sub.id)}
                 />
-                <AppIcon name={sub.icon || 'cool:target'} size={14} color={accentColor} />
                 <Text
                   style={[
                     styles.subtaskText,
@@ -311,13 +318,13 @@ export function TodoItem({
             </SwipeToDelete>
           ))}
 
-          {/* Add subtask inline */}
+          {/* Add checklist item inline */}
           {showSubInput ? (
             <View style={[styles.subtaskInputRow, { borderColor: t.bgPanelBorder }]}>
               <TextInput
                 value={subtaskInput}
                 onChangeText={setSubtaskInput}
-                placeholder="New subtask…"
+                placeholder="New checklist item…"
                 placeholderTextColor={t.textMuted}
                 style={[styles.subtaskInput, { color: t.textPrimary }]}
                 autoFocus
@@ -334,7 +341,7 @@ export function TodoItem({
               style={styles.addSubtaskBtn}
               onPress={() => setShowSubInput(true)}
             >
-              <Text style={[styles.addSubtaskText, { color: t.textMuted }]}>+ Add subtask</Text>
+              <Text style={[styles.addSubtaskText, { color: t.textMuted }]}>+ Add checklist item</Text>
             </TouchableOpacity>
           )}
         </Animated.View>

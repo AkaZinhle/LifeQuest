@@ -20,16 +20,21 @@ import {
 import type Habit from '../../db/models/Habit';
 import type HabitLog from '../../db/models/HabitLog';
 import type { LogResult } from '../../hooks/useHabits';
+import { describeSchedule } from '../../utils/habitSchedule';
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 interface HabitRowProps {
   habit:        Habit;
   todayLog?:    HabitLog;
   dots:         boolean[];   // 30-day history
+  /** 30-day flags for scheduled days with no log that sit between completed days. */
+  missed?:      boolean[];
   onLog:        (habitId: string, value: number) => Promise<LogResult>;
   onToggle:     (habitId: string) => Promise<LogResult | null>;
   onPress:      (habit: Habit) => void;
   onDelete:     (habitId: string) => void;
+  /** When true, swipe-to-delete is off and a drag handle is shown. */
+  reorderMode?: boolean;
 }
 
 // ─── Timer display helper ─────────────────────────────────────────────────────
@@ -67,7 +72,7 @@ function ProgressFill({ ratio, color }: { ratio: number; color: string }) {
 
 // ─── HabitRow ─────────────────────────────────────────────────────────────────
 export function HabitRow({
-  habit, todayLog, dots, onLog, onToggle, onPress, onDelete,
+  habit, todayLog, dots, missed, onLog, onToggle, onPress, onDelete, reorderMode = false,
 }: HabitRowProps) {
   const t = useTheme();
 
@@ -75,6 +80,8 @@ export function HabitRow({
   const todayValue  = useHabitStore((s) => s.todayValues[habit.id] ?? 0);
   const isCompleted = useHabitStore((s) => s.completedToday.has(habit.id));
   const isRunning   = useHabitStore((s) => s.timers[habit.id]?.isRunning ?? false);
+  const isQuit      = !!habit.isQuit;
+  const isSlipped   = isQuit && !isCompleted;
 
   // Particle state
   const rowRef            = useRef<View>(null);
@@ -189,6 +196,7 @@ export function HabitRow({
       )}
 
       <SwipeToDelete
+        enabled={!reorderMode}
         confirmTitle={`Delete "${habit.name}"?`}
         confirmMessage="Are you sure you want to delete this habit and all its history? This action cannot be undone."
         onDelete={() => onDelete(habit.id)}
@@ -200,7 +208,7 @@ export function HabitRow({
             styles.row,
             {
               backgroundColor: t.bgCard,
-              borderColor:     isCompleted ? habit.colorHex : t.bgPanelBorder,
+              borderColor:     isCompleted ? habit.colorHex : isSlipped ? t.accentRed : t.bgPanelBorder,
               borderLeftColor: habit.colorHex,
             },
             SHADOW.sm,
@@ -216,6 +224,12 @@ export function HabitRow({
             activeOpacity={0.95}
             style={styles.rowInner}
           >
+            {reorderMode && (
+              <View style={styles.dragHandle}>
+                <AppIcon name="cool:drag-vertical" size={16} color={t.textMuted} />
+              </View>
+            )}
+
             {/* Icon + name */}
             <View style={styles.labelGroup}>
               <AppIcon name={habit.icon} size={20} color={habit.colorHex} />
@@ -227,17 +241,27 @@ export function HabitRow({
                   {habit.name}
                 </Text>
 
-                {/* Streak badge */}
-                {habit.currentStreak > 0 && (
-                  <View style={[styles.streakBadge, { backgroundColor: `${habit.colorHex}22` }]}>
-                    <View style={{ alignItems: 'center', flexDirection: 'row', gap: 3 }}>
-                      <AppIcon name="cool:flame" size={10} color={habit.colorHex} />
-                      <Text style={{ color: habit.colorHex, fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs }}>
-                        {habit.currentStreak}d
+                {/* Streak badge + schedule summary */}
+                <View style={styles.metaRow}>
+                  {habit.currentStreak > 0 && (
+                    <View style={[styles.streakBadge, { backgroundColor: `${habit.colorHex}22` }]}>
+                      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 3 }}>
+                        <AppIcon name="cool:flame" size={10} color={habit.colorHex} />
+                        <Text style={{ color: habit.colorHex, fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs }}>
+                          {habit.currentStreak}d
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+                  {!isQuit && (
+                    <View style={styles.schedTag}>
+                      <AppIcon name="cool:calendar" size={10} color={t.textMuted} />
+                      <Text style={[styles.schedTagText, { color: t.textMuted }]} numberOfLines={1}>
+                        {describeSchedule(habit.recurrenceRule)}
                       </Text>
                     </View>
-                  </View>
-                )}
+                  )}
+                </View>
               </View>
             </View>
 
@@ -250,13 +274,18 @@ export function HabitRow({
                     styles.boolCheck,
                     {
                       backgroundColor: isCompleted ? habit.colorHex : 'transparent',
-                      borderColor:     habit.colorHex,
+                      borderColor:     isCompleted ? habit.colorHex : isSlipped ? t.accentRed : habit.colorHex,
                     },
                   ]}
                 >
                   {isCompleted && (
                     <Text style={{ color: '#1A1628', fontSize: 14, fontFamily: FONTS.bodyBold }}>
                       ✓
+                    </Text>
+                  )}
+                  {isSlipped && (
+                    <Text style={{ color: t.accentRed, fontSize: 16, fontFamily: FONTS.bodyBold }}>
+                      ✕
                     </Text>
                   )}
                 </TouchableOpacity>
@@ -349,6 +378,7 @@ export function HabitRow({
           <View style={styles.dotRow}>
             <DotMatrix
               dots={dots}
+              missed={missed}
               color={habit.colorHex}
               dotSize={6}
               gap={3}
@@ -384,6 +414,9 @@ const styles = StyleSheet.create({
     gap:           SPACING[2],
     flex:          1,
   },
+  dragHandle: {
+    marginRight: SPACING[1],
+  },
   icon: { fontSize: 20 },
   nameGroup: {
     flex: 1,
@@ -398,6 +431,22 @@ const styles = StyleSheet.create({
     borderRadius:     RADIUS.full,
     paddingHorizontal: SPACING[2],
     paddingVertical:  1,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems:    'center',
+    gap:           SPACING[1.5],
+    flexWrap:      'wrap',
+  },
+  schedTag: {
+    flexDirection: 'row',
+    alignItems:    'center',
+    gap:           3,
+    flexShrink:    1,
+  },
+  schedTagText: {
+    fontFamily: FONTS.body,
+    fontSize:   FONT_SIZE.xs,
   },
   control: {
     alignItems: 'flex-end',

@@ -11,11 +11,12 @@ The main source code directory, organized by concern.
 Organized by functional domain.
 - `/dashboard` — Main app screens (Home, Todo Widgets).
 - `/diary` — Journaling/Journaling-calendar logic, editing, folder management.
+  - `DiaryScreen.tsx` — Layered full-page navigation: Folders → Calendar (journal) / Notes (other folders) → Entry, each layer with a back button. `EntryEditor.tsx` renders the Entry layer and accepts `onBack`.
 - `/gamification` — XP tracking, streaks, leveling logic.
-- `/habits` — Habit tracking and visualization.
+- `/habits` — Habit tracking and visualization. `HabitsScreen.tsx` uses `ReorderableList` for hold-and-drag reordering and `ItemActionSheet` for the long-press menu (Complete yesterday, Edit, Reorder, Delete).
 - `/shop` — In-app purchases, reward shop, reward management.
-- `/todos` — Task/Todo management and detailed quest panels.
-- `/ui` — Reusable shared UI components (buttons, icons, modal shells, etc.).
+- `/todos` — Task/Todo management and detailed quest panels. `TodosScreen.tsx` uses the same long-press menu (Edit, Reorder, Delete) and hold-and-drag reordering; order is stored in `todos.sort_order`.
+- `/ui` — Reusable shared UI components (buttons, icons, modal shells, etc.). `ReorderableList.tsx` handles long-press drag reorder; `ItemActionSheet.tsx` is the long-press action menu.
 
 #### `/src/db` — WatermelonDB Data Layer
 - `index.ts` — Database instance initialization and collection mapping.
