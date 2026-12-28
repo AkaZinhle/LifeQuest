@@ -15,6 +15,8 @@ export class ShopItem extends Model {
   @field('icon')         icon!: string;
   @field('coin_cost')    coinCost!: number;
   @field('is_archived')  isArchived!: boolean;
+  /** Manual display order in the store (ascending). */
+  @field('sort_order')   sortOrder!: number;
 
   @readonly @date('created_at') createdAt!: Date;
   @date('updated_at')           updatedAt!: Date;

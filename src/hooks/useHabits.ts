@@ -6,6 +6,7 @@ import { useHabitStore } from '../store/useHabitStore';
 import type Habit from '../db/models/Habit';
 import type HabitLog from '../db/models/HabitLog';
 import type { HabitType } from '../db/models/Habit';
+import { bridgeMissedDays } from '../utils/habitSchedule';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 export interface CreateHabitParams {
@@ -17,6 +18,8 @@ export interface CreateHabitParams {
   unitLabel?:      string;
   recurrenceRule?: string;
   xpReward?:       number;
+  /** true = "Quit a Habit": boolean habit, no schedule, starts completed today. */
+  isQuit?:         boolean;
   dayPlan?: {
     addToDay:        boolean;
     startTime?:      number;
@@ -51,12 +54,18 @@ interface UseHabitsReturn {
   habits:           Habit[];
   loading:          boolean;
   todayLogs:        Record<string, HabitLog>;  // habitId → today's log
+  yesterdayLogs:    Record<string, HabitLog>;  // habitId → yesterday's log
   historyDots:      Record<string, boolean[]>; // habitId → last-30-days boolean array
+  /** habitId → last-30-days flags for scheduled days bridged between two completed days */
+  missedDots:       Record<string, boolean[]>;
 
   createHabit:      (params: CreateHabitParams) => Promise<Habit>;
   updateHabit:      (id: string, params: Partial<CreateHabitParams>) => Promise<void>;
   archiveHabit:     (id: string) => Promise<void>;
   deleteHabit:      (id: string) => Promise<void>;
+  reorderHabits:    (orderedIds: string[]) => Promise<void>;
+  /** Marks yesterday as complete for a habit and recalculates streaks. */
+  completeYesterday: (habitId: string) => Promise<LogResult | null>;
 
   /** Core log action — call for boolean, numeric, and timer completions. */
   logHabit:         (habitId: string, value: number) => Promise<LogResult>;
@@ -65,23 +74,30 @@ interface UseHabitsReturn {
 }
 
 export function useHabits(): UseHabitsReturn {
-  const [habits,      setHabits]      = useState<Habit[]>([]);
-  const [loading,     setLoading]     = useState(true);
-  const [todayLogs,   setTodayLogs]   = useState<Record<string, HabitLog>>({});
-  const [historyDots, setHistoryDots] = useState<Record<string, boolean[]>>({});
+  const [habits,        setHabits]        = useState<Habit[]>([]);
+  const [loading,       setLoading]       = useState(true);
+  const [todayLogs,     setTodayLogs]     = useState<Record<string, HabitLog>>({});
+  const [yesterdayLogs, setYesterdayLogs] = useState<Record<string, HabitLog>>({});
+  const [historyDots,   setHistoryDots]   = useState<Record<string, boolean[]>>({});
+  const [missedDots,    setMissedDots]    = useState<Record<string, boolean[]>>({});
 
   const grantXP       = useUserStore((s) => s.grantXP);
   const hydrateTodayValues = useHabitStore((s) => s.hydrateTodayValues);
   const markCompleted      = useHabitStore((s) => s.markCompleted);
   const unmarkCompleted    = useHabitStore((s) => s.unmarkCompleted);
 
-  const today = todayString();
+  const today     = todayString();
+  const yesterday = lastNDays(2)[0];
 
   // ── Reactive habits query ──────────────────────────────────────────────────
   useEffect(() => {
     const sub = collections.habits
       .query(Q.where('is_archived', false), Q.sortBy('sort_order', Q.asc))
-      .observe()
+      .observeWithColumns([
+        'name', 'icon', 'color_hex', 'type', 'target_value', 'unit_label',
+        'recurrence_rule', 'xp_reward', 'sort_order',
+        'current_streak', 'longest_streak', 'is_archived', 'is_quit',
+      ])
       .subscribe(async (results) => {
         setHabits(results);
         setLoading(false);
@@ -107,26 +123,33 @@ export function useHabits(): UseHabitsReturn {
       .fetch();
 
     // Build lookup maps
-    const todayMap:   Record<string, HabitLog>    = {};
+    const todayMap:     Record<string, HabitLog>    = {};
+    const yesterdayMap: Record<string, HabitLog>    = {};
     const historyMap: Record<string, Map<string, boolean>> = {};
 
     for (const log of allLogs) {
       if (!historyMap[log.habitId]) historyMap[log.habitId] = new Map();
       historyMap[log.habitId].set(log.logDate, log.isComplete);
       if (log.logDate === today) todayMap[log.habitId] = log;
+      if (log.logDate === yesterday) yesterdayMap[log.habitId] = log;
     }
 
     // Convert history maps to boolean arrays in chronological order
-    const dotsMap: Record<string, boolean[]> = {};
-    const valuesMap: Record<string, number>  = {};
+    const dotsMap: Record<string, boolean[]>   = {};
+    const missedMap: Record<string, boolean[]> = {};
+    const valuesMap: Record<string, number>    = {};
 
     for (const habit of habitList) {
-      dotsMap[habit.id]   = days.map((d) => historyMap[habit.id]?.get(d) ?? false);
+      const completed = days.map((d) => historyMap[habit.id]?.get(d) ?? false);
+      dotsMap[habit.id]   = completed;
+      missedMap[habit.id] = bridgeMissedDays(days, completed, habit.recurrenceRule);
       valuesMap[habit.id] = todayMap[habit.id]?.value ?? 0;
     }
 
     setTodayLogs(todayMap);
+    setYesterdayLogs(yesterdayMap);
     setHistoryDots(dotsMap);
+    setMissedDots(missedMap);
     hydrateTodayValues(valuesMap);
 
     // Sync completed flags into habit store
@@ -137,29 +160,45 @@ export function useHabits(): UseHabitsReturn {
         unmarkCompleted(habit.id);
       }
     }
-  }, [today, hydrateTodayValues, markCompleted, unmarkCompleted]);
+  }, [today, yesterday, hydrateTodayValues, markCompleted, unmarkCompleted]);
 
   // ── CRUD ───────────────────────────────────────────────────────────────────
   const createHabit = useCallback(async (params: CreateHabitParams): Promise<Habit> => {
     const maxOrder = habits.reduce((m, h) => Math.max(m, h.sortOrder), -1);
+    const isQuit   = !!params.isQuit;
     const habit = await database.write(async () => {
-      return collections.habits.create((h) => {
+      const created = await collections.habits.create((h) => {
         h.name            = params.name;
         h.icon            = params.icon ?? 'cool:star';
         h.colorHex        = params.colorHex ?? '#7C83FD';
-        h.type            = params.type;
-        h.targetValue     = params.targetValue ?? 1;
-        h.unitLabel       = params.unitLabel ?? '';
-        h.recurrenceRule  = params.recurrenceRule ?? 'FREQ=DAILY';
+        h.type            = isQuit ? 'boolean' : params.type;
+        h.targetValue     = isQuit ? 1 : (params.targetValue ?? 1);
+        h.unitLabel       = isQuit ? '' : (params.unitLabel ?? '');
+        h.recurrenceRule  = isQuit ? 'FREQ=DAILY' : (params.recurrenceRule ?? 'FREQ=DAILY');
         h.xpReward        = params.xpReward ?? 15;
         h.sortOrder       = maxOrder + 1;
         h.currentStreak   = 0;
         h.longestStreak   = 0;
         h.isArchived      = false;
+        h.isQuit          = isQuit;
       });
+
+      // Quit habits start as completed today (day 1 off the habit).
+      if (isQuit) {
+        await collections.habitLogs.create((l) => {
+          l.habitId    = created.id;
+          l.logDate    = today;
+          l.value      = 1;
+          l.isComplete = true;
+          l.note       = '';
+        });
+        await created.recalculateStreaks([today]);
+      }
+
+      return created;
     });
 
-    if (params.dayPlan?.addToDay) {
+    if (!isQuit && params.dayPlan?.addToDay) {
       const planDate = todayString();
       const startTime = params.dayPlan.startTime ?? -1;
       const duration = params.dayPlan.durationMinutes ?? (params.type === 'timer' ? Math.max(5, Math.round((params.targetValue ?? 900) / 60)) : 30);
@@ -179,11 +218,14 @@ export function useHabits(): UseHabitsReturn {
     }
 
     return habit;
-  }, [habits]);
+  }, [habits, today]);
 
   const updateHabit = useCallback(async (id: string, params: Partial<CreateHabitParams>) => {
     await database.write(async () => {
       const habit = await collections.habits.find(id);
+      const wasQuit = !!habit.isQuit;
+      const isQuit  = params.isQuit !== undefined ? !!params.isQuit : wasQuit;
+
       await habit.update((h) => {
         if (params.name            !== undefined) h.name           = params.name;
         if (params.icon            !== undefined) h.icon           = params.icon;
@@ -192,9 +234,52 @@ export function useHabits(): UseHabitsReturn {
         if (params.unitLabel       !== undefined) h.unitLabel      = params.unitLabel;
         if (params.recurrenceRule  !== undefined) h.recurrenceRule = params.recurrenceRule;
         if (params.xpReward        !== undefined) h.xpReward       = params.xpReward;
+        if (params.isQuit          !== undefined) h.isQuit         = isQuit;
+
+        // Quit habits are always a simple daily check with no schedule.
+        if (isQuit && params.isQuit !== undefined) {
+          h.type           = 'boolean';
+          h.targetValue    = 1;
+          h.unitLabel      = '';
+          h.recurrenceRule = 'FREQ=DAILY';
+        }
       });
 
-      if (params.dayPlan) {
+      // Switching an existing habit to "Quit": start today as completed.
+      if (isQuit && !wasQuit) {
+        const existingLogs = await collections.habitLogs
+          .query(
+            Q.where('habit_id', id),
+            Q.where('log_date', today),
+          )
+          .fetch();
+
+        if (existingLogs.length > 0) {
+          await existingLogs[0].update((l) => {
+            l.value      = 1;
+            l.isComplete = true;
+          });
+        } else {
+          await collections.habitLogs.create((l) => {
+            l.habitId    = id;
+            l.logDate    = today;
+            l.value      = 1;
+            l.isComplete = true;
+            l.note       = '';
+          });
+        }
+
+        const completedLogs = await collections.habitLogs
+          .query(
+            Q.where('habit_id', id),
+            Q.where('is_complete', true),
+            Q.sortBy('log_date', Q.asc),
+          )
+          .fetch();
+        await habit.recalculateStreaks(completedLogs.map((l) => l.logDate));
+      }
+
+      if (params.dayPlan && !isQuit) {
         const planDate = todayString();
         const linked = await collections.dayPlanEvents
           .query(
@@ -234,7 +319,7 @@ export function useHabits(): UseHabitsReturn {
         }
       }
     });
-  }, []);
+  }, [today]);
 
   const archiveHabit = useCallback(async (id: string) => {
     await database.write(async () => {
@@ -260,6 +345,85 @@ export function useHabits(): UseHabitsReturn {
       await habit.destroyPermanently();
     });
   }, []);
+
+  /** Writes the given id order into habits.sort_order. */
+  const reorderHabits = useCallback(async (orderedIds: string[]) => {
+    await database.write(async () => {
+      const rows = await collections.habits.query(Q.where('id', Q.oneOf(orderedIds))).fetch();
+      const byId = new Map(rows.map((h) => [h.id, h]));
+      for (let i = 0; i < orderedIds.length; i++) {
+        const habit = byId.get(orderedIds[i]);
+        if (habit && habit.sortOrder !== i) {
+          await habit.update((h) => { h.sortOrder = i; });
+        }
+      }
+    });
+  }, []);
+
+  /** Marks yesterday complete for a habit and updates streaks (+ XP on the first time). */
+  const completeYesterday = useCallback(async (habitId: string): Promise<LogResult | null> => {
+    const habit = await collections.habits.find(habitId);
+    const existing = await collections.habitLogs
+      .query(Q.where('habit_id', habitId), Q.where('log_date', yesterday))
+      .fetch();
+    const wasComplete = existing[0]?.isComplete ?? false;
+    const value = habit.targetValue > 0 ? habit.targetValue : 1;
+
+    await database.write(async () => {
+      if (existing[0]) {
+        await existing[0].update((l) => {
+          l.value      = value;
+          l.isComplete = true;
+        });
+      } else {
+        await collections.habitLogs.create((l) => {
+          l.habitId    = habitId;
+          l.logDate    = yesterday;
+          l.value      = value;
+          l.isComplete = true;
+          l.note       = '';
+        });
+      }
+
+      const completedLogs = await collections.habitLogs
+        .query(
+          Q.where('habit_id', habitId),
+          Q.where('is_complete', true),
+          Q.sortBy('log_date', Q.asc),
+        )
+        .fetch();
+      await habit.recalculateStreaks(completedLogs.map((l) => l.logDate));
+
+      const linkedDayEvents = await collections.dayPlanEvents
+        .query(
+          Q.where('todo_id', `habit:${habitId}`),
+          Q.where('event_date', yesterday),
+        )
+        .fetch();
+      for (const ev of linkedDayEvents) {
+        await ev.update((e) => { e.isCompleted = true; });
+      }
+    });
+
+    const didComplete = !wasComplete;
+    let xpGained = 0;
+    let coinsGained = 0;
+    if (didComplete) {
+      const result = await grantXP({
+        xpAmount:    habit.xpReward,
+        sourceType:  'habit',
+        sourceId:    habitId,
+        description: `Completed yesterday: ${habit.name}`,
+      });
+      xpGained    = habit.xpReward;
+      coinsGained = result.coinsAwarded;
+    }
+
+    await refreshLogsAndHistory(habits);
+
+    const updated = await collections.habits.find(habitId);
+    return { xpGained, coinsGained, didComplete, newStreak: updated.currentStreak };
+  }, [yesterday, habits, grantXP, refreshLogsAndHistory]);
 
   // ── Core log action ────────────────────────────────────────────────────────
   /**
@@ -293,6 +457,7 @@ export function useHabits(): UseHabitsReturn {
           l.logDate    = today;
           l.value      = value;
           l.isComplete = isNowComplete;
+          l.note       = '';
         });
       }
 
@@ -363,8 +528,9 @@ export function useHabits(): UseHabitsReturn {
   }, [todayLogs, logHabit]);
 
   return {
-    habits, loading, todayLogs, historyDots,
+    habits, loading, todayLogs, yesterdayLogs, historyDots, missedDots,
     createHabit, updateHabit, archiveHabit, deleteHabit,
+    reorderHabits, completeYesterday,
     logHabit, toggleHabit,
   };
 }

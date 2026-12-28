@@ -9,7 +9,12 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://placeholder.test.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb290IjoiIiwicmVzb3VyY2UiOnsiYXV0aG9yIjoiIiwic2NvcGUiOiJyZWFkIn19.ABC123",
+        "EXPO_PUBLIC_REVENUECAT_IOS_KEY": "placeholder_revenuecat_ios_key"
+      }
     },
     "production": {
       "autoIncrement": true

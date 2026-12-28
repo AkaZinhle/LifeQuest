@@ -1,26 +1,27 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity,
-  StyleSheet, Alert, Modal, Pressable,
-  TextInput, ScrollView, useWindowDimensions,
+  StyleSheet, Modal, Pressable,
+  TextInput, ScrollView,
 } from 'react-native';
-import Animated, {
-  FadeIn, SlideInRight, Layout,
-} from 'react-native-reanimated';
+import Animated, { FadeIn, SlideInRight } from 'react-native-reanimated';
 import { useTheme } from '../../store/useThemeStore';
-import { useDiary, todayStr, dateLabel } from '../../hooks/useDiary';
+import { useDiary, todayStr } from '../../hooks/useDiary';
 import { JournalCalendarNav } from './JournalCalendarNav';
 import { EntryEditor }        from './EntryEditor';
-import { AppIcon, GlassPanel, GoldDivider, DiamondIcon, IconPicker, SwipeToDelete } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider, IconPicker, SwipeToDelete } from '../ui';
 import {
-  FONTS, FONT_SIZE, SPACING, RADIUS, SHADOW,
-  LETTER_SPACING, BREAKPOINTS,
+  FONTS, FONT_SIZE, SPACING, RADIUS,
 } from '../../constants/theme';
 import type DiaryFolder from '../../db/models/DiaryFolder';
 import type DiaryEntry  from '../../db/models/DiaryEntry';
 
 // ─── Folder icon + color presets ─────────────────────────────────────────────
 const FOLDER_COLORS = ['#9B79F0', '#7C83FD', '#72D97A', '#F4C542', '#E05C6A', '#FFB74D', '#4FC3F7'];
+
+// ─── Navigation layers ───────────────────────────────────────────────────────
+// Folders -> Calendar / Notes -> Entry. Each layer is a full page.
+type DiaryLayer = 'folders' | 'list' | 'entry';
 
 // ─── New Folder Modal ─────────────────────────────────────────────────────────
 function NewFolderModal({
@@ -106,27 +107,29 @@ function FolderRow({
       confirmTitle={`Delete "${folder.name}"?`}
       confirmMessage="Are you sure you want to delete this folder and all of its notes? This action cannot be undone."
       onDelete={() => onDelete(folder)}
-      radius={RADIUS.md}
-      style={{ marginVertical: 1 }}
+      radius={RADIUS.lg}
+      style={{ marginVertical: SPACING[1] }}
     >
       <TouchableOpacity
         onPress={onPress}
         style={[
           styles.folderRow,
           {
-            backgroundColor: isActive ? `${folder.colorHex}18` : 'transparent',
-            borderLeftColor: folder.colorHex,
-            borderLeftWidth: isActive ? 3 : 0,
+            backgroundColor: isActive ? `${folder.colorHex}18` : t.bgCard,
+            borderColor:     isActive ? folder.colorHex : t.bgPanelBorder,
           },
         ]}
+        activeOpacity={0.75}
       >
-        <AppIcon name={folder.icon} size={16} color={folder.colorHex} />
+        <View style={[styles.folderIconWrap, { backgroundColor: `${folder.colorHex}22` }]}>
+          <AppIcon name={folder.icon} size={18} color={folder.colorHex} />
+        </View>
         <View style={styles.folderInfo}>
           <Text
             style={[
               styles.folderName,
               {
-                color:      isActive ? folder.colorHex : t.textSecondary,
+                color:      isActive ? folder.colorHex : t.textPrimary,
                 fontFamily: isActive ? FONTS.bodySemiBold : FONTS.body,
               },
             ]}
@@ -141,6 +144,7 @@ function FolderRow({
         {entryCount > 0 && (
           <Text style={[styles.entryCount, { color: t.textMuted }]}>{entryCount}</Text>
         )}
+        <Text style={[styles.chevron, { color: t.textMuted }]}>›</Text>
       </TouchableOpacity>
     </SwipeToDelete>
   );
@@ -148,15 +152,14 @@ function FolderRow({
 
 // ─── Entry list item ──────────────────────────────────────────────────────────
 function EntryItem({
-  entry, isActive, onPress, onDelete,
+  entry, onPress, onDelete,
 }: {
   entry:    DiaryEntry;
-  isActive: boolean;
   onPress:  () => void;
   onDelete: (id: string) => void;
 }) {
   const t = useTheme();
-  const preview = entry.bodyJson.replace(/[{}":\\]/g, '').slice(0, 80);
+  const preview = entry.bodyJson.replace(/[{}\":\\]/g, '').slice(0, 180);
 
   return (
     <SwipeToDelete
@@ -171,11 +174,11 @@ function EntryItem({
         style={[
           styles.entryItem,
           {
-            backgroundColor: isActive ? `${t.interactive}15` : t.bgCard,
-            borderColor:     isActive ? t.interactive : t.bgPanelBorder,
-            marginBottom:    0,
+            backgroundColor: t.bgCard,
+            borderColor:     t.bgPanelBorder,
           },
         ]}
+        activeOpacity={0.75}
       >
         <Text style={[styles.entryDate, { color: t.accentGold }]}>
           {formatShortDate(entry.entryDate)}
@@ -185,7 +188,7 @@ function EntryItem({
             {entry.title}
           </Text>
         ) : null}
-        <Text style={[styles.entryPreview, { color: t.textMuted }]} numberOfLines={2}>
+        <Text style={[styles.entryPreview, { color: t.textMuted }]} numberOfLines={3}>
           {preview || 'Empty entry'}
         </Text>
       </TouchableOpacity>
@@ -196,32 +199,21 @@ function EntryItem({
 // ─── DiaryScreen ──────────────────────────────────────────────────────────────
 export function DiaryScreen() {
   const t = useTheme();
-  const { width } = useWindowDimensions();
-  const isTablet  = width >= BREAKPOINTS.tablet;
 
   const {
     folders, activeFolderId, setActiveFolder, journalFolder,
     entries, activeEntryId, setActiveEntry, activeEntry,
-    entryDates, attachments, loading,
-    createFolder, updateFolder, deleteFolder,
+    entryDates, attachments,
+    createFolder, deleteFolder,
     createEntry, updateBody, updateTitle, deleteEntry, openJournalDate,
     attachImage, removeAttachment,
   } = useDiary();
 
+  const [layer, setLayer] = useState<DiaryLayer>('folders');
   const [newFolderOpen, setNewFolderOpen] = useState(false);
-  const [showFolders,   setShowFolders]   = useState(isTablet);
-  const [showEntries,   setShowEntries]   = useState(isTablet);
 
   // Journal calendar state
   const [journalDate, setJournalDate] = useState(todayStr());
-
-  // On mobile, when an entry is opened, auto-collapse sidebars so editor gets full width
-  useEffect(() => {
-    if (!isTablet && activeEntryId) {
-      setShowFolders(false);
-      setShowEntries(false);
-    }
-  }, [activeEntryId, isTablet]);
 
   // ── Handlers ────────────────────────────────────────────────────────────────
   const handleCreateFolder = useCallback(async (name: string, icon: string, color: string) => {
@@ -235,284 +227,199 @@ export function DiaryScreen() {
 
   const handleDeleteEntry = useCallback(async (entryId: string) => {
     await deleteEntry(entryId);
+    setLayer('list');
   }, [deleteEntry]);
+
+  const handleOpenFolder = useCallback((folder: DiaryFolder) => {
+    setActiveFolder(folder.id);
+    setActiveEntry(null);
+    setLayer('list');
+  }, [setActiveFolder, setActiveEntry]);
+
+  const handleOpenEntry = useCallback((entryId: string) => {
+    setActiveEntry(entryId);
+    setLayer('entry');
+  }, [setActiveEntry]);
 
   const handleNewEntry = useCallback(async () => {
     if (!activeFolderId) return;
     const entry = await createEntry({ folderId: activeFolderId, entryDate: todayStr() });
     setActiveEntry(entry.id);
-    if (!isTablet) {
-      setShowFolders(false);
-      setShowEntries(false);
-    }
-  }, [activeFolderId, createEntry, setActiveEntry, isTablet]);
+    setLayer('entry');
+  }, [activeFolderId, createEntry, setActiveEntry]);
 
   const handleJournalDateSelect = useCallback(async (dateStr: string) => {
     setJournalDate(dateStr);
     await openJournalDate(dateStr);
+    setLayer('entry');
   }, [openJournalDate]);
+
+  // Back: Entry -> Calendar / Notes
+  const handleBackToEntries = useCallback(() => {
+    setActiveEntry(null);
+    setLayer('list');
+  }, [setActiveEntry]);
+
+  // Back: Calendar / Notes -> Folders
+  const handleBackToFolders = useCallback(() => {
+    setLayer('folders');
+  }, []);
 
   const isJournalActive = activeFolderId === journalFolder?.id;
   const activeFolder    = folders.find((f) => f.id === activeFolderId);
 
-  // ── Render ─────────────────────────────────────────────────────────────────
-  return (
-    <View style={[styles.root, { backgroundColor: t.bgPrimary }]}>
-      {/* ── Top navigation / sidebar toggle bar ───────────────────────── */}
-      <View style={[styles.topBar, { borderBottomColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}>
-        <TouchableOpacity
-          onPress={() => setShowFolders(!showFolders)}
-          style={[
-            styles.toggleBtn,
-            {
-              borderColor:     showFolders ? t.accentGold : t.bgPanelBorder,
-              backgroundColor: showFolders ? `${t.accentGold}18` : 'transparent',
-            },
-          ]}
-          activeOpacity={0.7}
-        >
-          <AppIcon name="cool:folder" size={13} color={showFolders ? t.accentGold : t.textMuted} />
-          <Text style={[styles.toggleBtnText, { color: showFolders ? t.accentGold : t.textMuted }]}>
-            Folders {showFolders ? '◀' : '▶'}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => setShowEntries(!showEntries)}
-          style={[
-            styles.toggleBtn,
-            {
-              borderColor:     showEntries ? (activeFolder?.colorHex ?? t.interactive) : t.bgPanelBorder,
-              backgroundColor: showEntries ? `${activeFolder?.colorHex ?? t.interactive}18` : 'transparent',
-            },
-          ]}
-          activeOpacity={0.7}
-        >
-          <AppIcon name="cool:clipboard-list" size={13} color={showEntries ? t.interactive : t.textMuted} />
-          <Text style={[styles.toggleBtnText, { color: showEntries ? (activeFolder?.colorHex ?? t.textPrimary) : t.textMuted }]}>
-            {isJournalActive ? 'Calendar' : 'Notes'} {showEntries ? '◀' : '▶'}
-          </Text>
-        </TouchableOpacity>
-
-        <View style={{ flex: 1 }} />
-
-        {/* Active folder name badge */}
-        {activeFolder && (
-          <View style={[styles.activeFolderChip, { borderColor: t.bgPanelBorder, backgroundColor: t.bgPrimary }]}>
-            <AppIcon name={activeFolder.icon} size={14} color={activeFolder.colorHex} />
-            <Text style={[styles.activeFolderChipText, { color: activeFolder.colorHex }]} numberOfLines={1}>
-              {activeFolder.name}
-            </Text>
-          </View>
-        )}
-
-        {!isJournalActive && (
+  // ── Layer 1: Folders ───────────────────────────────────────────────────────
+  if (layer === 'folders') {
+    return (
+      <View style={[styles.root, { backgroundColor: t.bgPrimary }]}>
+        <View style={styles.foldersHeader}>
+          <Text style={[styles.foldersTitle, { color: t.accentGold }]}>DIARY FOLDERS</Text>
           <TouchableOpacity
-            onPress={handleNewEntry}
-            style={[styles.addNoteBtn, { backgroundColor: activeFolder?.colorHex ?? t.accentGold }]}
-            activeOpacity={0.8}
+            onPress={() => setNewFolderOpen(true)}
+            style={[styles.addFolderBtn, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}
+            activeOpacity={0.75}
           >
-            <Text style={styles.addNoteBtnText}>+ Note</Text>
+            <Text style={{ color: t.accentGold, fontSize: 20, lineHeight: 22 }}>+</Text>
           </TouchableOpacity>
-        )}
+        </View>
+
+        <FlatList
+          data={folders}
+          keyExtractor={(f) => f.id}
+          renderItem={({ item }) => (
+            <FolderRow
+              folder={item}
+              isActive={item.id === activeFolderId}
+              onPress={() => handleOpenFolder(item)}
+              onDelete={handleDeleteFolder}
+              entryCount={item.id === activeFolderId ? entries.length : 0}
+            />
+          )}
+          contentContainerStyle={styles.foldersListContent}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <Text style={[styles.emptyText, { color: t.textMuted }]}>
+              No folders yet · tap + to create one
+            </Text>
+          }
+        />
+
+        <NewFolderModal
+          visible={newFolderOpen}
+          onClose={() => setNewFolderOpen(false)}
+          onCreate={handleCreateFolder}
+        />
       </View>
+    );
+  }
 
-      {/* ── Main body area ────────────────────────────────────────────── */}
-      <View style={styles.body}>
-        {/* ── Folder sidebar ──────────────────────────────────────────────── */}
-        {showFolders && (
-          <Animated.View
-            entering={FadeIn.duration(150)}
-            style={[
-              styles.folderSidebar,
-              {
-                width: isTablet ? 170 : Math.min(180, width * 0.45),
-                borderRightColor: t.bgPanelBorder,
-                backgroundColor: t.bgPrimary,
-              },
-            ]}
+  // ── Layer 2: Calendar / Notes ──────────────────────────────────────────────
+  if (layer === 'list') {
+    return (
+      <Animated.View
+        entering={SlideInRight.duration(180)}
+        style={[styles.root, { backgroundColor: t.bgPrimary }]}
+      >
+        <View style={[styles.layerHeader, { borderBottomColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}>
+          <TouchableOpacity
+            onPress={handleBackToFolders}
+            style={styles.backBtn}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <View style={styles.sidebarHeader}>
-              <Text style={[styles.sidebarTitle, { color: t.accentGold }]}>NOTES</Text>
-              <View style={{ flexDirection: 'row', gap: SPACING[1], alignItems: 'center' }}>
-                <TouchableOpacity
-                  onPress={() => setNewFolderOpen(true)}
-                  style={[styles.addBtn, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}
-                >
-                  <Text style={{ color: t.accentGold, fontSize: 16, lineHeight: 18 }}>+</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => setShowFolders(false)}
-                  style={[styles.collapseBtn, { borderColor: t.bgPanelBorder }]}
-                >
-                  <Text style={{ color: t.textMuted, fontSize: 11 }}>◀</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-            <GoldDivider margin={SPACING[1]} />
+            <AppIcon name="cool:arrow-left" size={18} color={t.textPrimary} />
+          </TouchableOpacity>
 
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {folders.map((folder) => (
-                <FolderRow
-                  key={folder.id}
-                  folder={folder}
-                  isActive={folder.id === activeFolderId}
-                  onPress={() => {
-                    setActiveFolder(folder.id);
-                    setActiveEntry(null);
-                    if (!isTablet) {
-                      setShowFolders(false);
-                      setShowEntries(true);
-                    }
-                  }}
-                  onDelete={handleDeleteFolder}
-                  entryCount={folder.id === activeFolderId ? entries.length : 0}
-                />
-              ))}
-            </ScrollView>
-          </Animated.View>
-        )}
-
-        {/* ── Entry panel ─────────────────────────────────────────────────── */}
-        {showEntries && (
-          <Animated.View
-            entering={FadeIn.duration(150)}
-            style={[
-              styles.entryPanel,
-              {
-                width: isTablet
-                  ? 220
-                  : (showFolders ? Math.min(200, width * 0.5) : Math.min(300, width * 0.85)),
-                borderRightColor: t.bgPanelBorder,
-                backgroundColor: t.bgPrimary,
-              },
-            ]}
+          {activeFolder && (
+            <AppIcon name={activeFolder.icon} size={16} color={activeFolder.colorHex} />
+          )}
+          <Text
+            style={[styles.layerTitle, { color: t.textPrimary }]}
+            numberOfLines={1}
           >
-            {/* Journal calendar nav (pinned to top for journal folder) */}
-            {isJournalActive && (
+            {activeFolder?.name ?? (isJournalActive ? 'Calendar' : 'Notes')}
+          </Text>
+
+          {!isJournalActive && (
+            <TouchableOpacity
+              onPress={handleNewEntry}
+              style={[styles.addNoteBtn, { backgroundColor: activeFolder?.colorHex ?? t.accentGold }]}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.addNoteBtnText}>+ Note</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <FlatList
+          data={entries}
+          keyExtractor={(e) => e.id}
+          renderItem={({ item }) => (
+            <EntryItem
+              entry={item}
+              onPress={() => handleOpenEntry(item.id)}
+              onDelete={handleDeleteEntry}
+            />
+          )}
+          ListHeaderComponent={
+            isJournalActive ? (
               <View style={styles.calNavWrap}>
                 <JournalCalendarNav
                   entryDates={entryDates}
                   selectedDate={journalDate}
-                  onSelectDate={(ds) => {
-                    handleJournalDateSelect(ds);
-                    if (!isTablet) {
-                      setShowEntries(false);
-                      setShowFolders(false);
-                    }
-                  }}
+                  onSelectDate={handleJournalDateSelect}
                 />
               </View>
-            )}
+            ) : null
+          }
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <Text style={[styles.emptyText, { color: t.textMuted }]}>
+              {isJournalActive
+                ? 'Pick a date above to write'
+                : 'No notes yet · tap + Note to begin'}
+            </Text>
+          }
+        />
+      </Animated.View>
+    );
+  }
 
-            {/* Entry list header */}
-            <View style={[styles.entryListHeader, { borderBottomColor: t.bgPanelBorder }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING[2], flex: 1 }}>
-                {activeFolder && <AppIcon name={activeFolder.icon} size={16} color={activeFolder.colorHex} />}
-                <Text style={[styles.folderTitle, { color: t.textPrimary }]} numberOfLines={1}>
-                  {activeFolder?.name}
-                </Text>
-              </View>
-              <View style={{ flexDirection: 'row', gap: SPACING[1], alignItems: 'center' }}>
-                {!isJournalActive && (
-                  <TouchableOpacity
-                    onPress={handleNewEntry}
-                    style={[styles.newEntryBtn, { borderColor: activeFolder?.colorHex ?? t.bgPanelBorder }]}
-                  >
-                    <Text style={{ color: activeFolder?.colorHex ?? t.accentGold, fontSize: 16 }}>+</Text>
-                  </TouchableOpacity>
-                )}
-                <TouchableOpacity
-                  onPress={() => setShowEntries(false)}
-                  style={[styles.collapseBtn, { borderColor: t.bgPanelBorder }]}
-                >
-                  <Text style={{ color: t.textMuted, fontSize: 11 }}>◀</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Entry list */}
-            <FlatList
-              data={entries}
-              keyExtractor={(e) => e.id}
-              renderItem={({ item }) => (
-                <EntryItem
-                  entry={item}
-                  isActive={item.id === activeEntryId}
-                  onPress={() => {
-                    setActiveEntry(item.id);
-                    if (!isTablet) {
-                      setShowEntries(false);
-                      setShowFolders(false);
-                    }
-                  }}
-                  onDelete={handleDeleteEntry}
-                />
-              )}
-              contentContainerStyle={styles.entryListContent}
-              showsVerticalScrollIndicator={false}
-              ListEmptyComponent={
-                <Text style={[styles.emptyText, { color: t.textMuted }]}>
-                  {isJournalActive
-                    ? 'Select a date above to write'
-                    : 'No notes yet · tap + to begin'}
-                </Text>
-              }
-            />
-          </Animated.View>
-        )}
-
-        {/* ── Editor panel ────────────────────────────────────────────────── */}
-        <View style={styles.editorPanel}>
-          {activeEntry ? (
-            <Animated.View
-              key={activeEntry.id}
-              entering={SlideInRight.duration(200)}
-              style={{ flex: 1 }}
+  // ── Layer 3: Entry ─────────────────────────────────────────────────────────
+  return (
+    <Animated.View
+      entering={SlideInRight.duration(180)}
+      style={[styles.root, { backgroundColor: t.bgPrimary }]}
+    >
+      {activeEntry ? (
+        <EntryEditor
+          entry={activeEntry}
+          attachments={attachments}
+          onBack={handleBackToEntries}
+          onUpdateBody={updateBody}
+          onUpdateTitle={updateTitle}
+          onAttachImage={attachImage}
+          onRemoveAttachment={removeAttachment}
+          onDelete={handleDeleteEntry}
+        />
+      ) : (
+        <View style={{ flex: 1 }}>
+          <View style={[styles.layerHeader, { borderBottomWidth: 1, borderBottomColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}>
+            <TouchableOpacity
+              onPress={handleBackToEntries}
+              style={styles.backBtn}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <EntryEditor
-                entry={activeEntry}
-                attachments={attachments}
-                onUpdateBody={updateBody}
-                onUpdateTitle={updateTitle}
-                onAttachImage={attachImage}
-                onRemoveAttachment={removeAttachment}
-                onDelete={deleteEntry}
-              />
-            </Animated.View>
-          ) : (
-            <View style={styles.editorEmpty}>
-              <DiamondIcon size="xl" color={t.bgCard}>
-                <AppIcon name="cool:notebook" size={26} color={t.accentGold} />
-              </DiamondIcon>
-              <Text style={[styles.emptyEditorText, { color: t.textSecondary }]}>
-                {isJournalActive ? 'Select a date from calendar to write' : 'Select or create a note'}
-              </Text>
-              {!showEntries && (
-                <TouchableOpacity
-                  onPress={() => setShowEntries(true)}
-                  style={[styles.openNotesBtn, { borderColor: t.accentGold, backgroundColor: `${t.accentGold}18` }]}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING[2] }}>
-                    <AppIcon name="cool:clipboard-list" size={14} color={t.accentGold} />
-                    <Text style={{ color: t.accentGold, fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.sm }}>
-                      Open {isJournalActive ? 'Calendar' : 'Notes List'}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
+              <AppIcon name="cool:arrow-left" size={18} color={t.textPrimary} />
+            </TouchableOpacity>
+            <Text style={[styles.layerTitle, { color: t.textPrimary }]}>Entry</Text>
+          </View>
+          <View style={styles.editorLoading}>
+            <Text style={[styles.emptyText, { color: t.textMuted }]}>Opening entry…</Text>
+          </View>
         </View>
-      </View>
-
-      {/* New folder modal */}
-      <NewFolderModal
-        visible={newFolderOpen}
-        onClose={() => setNewFolderOpen(false)}
-        onCreate={handleCreateFolder}
-      />
-    </View>
+      )}
+    </Animated.View>
   );
 }
 
@@ -528,138 +435,95 @@ function formatShortDate(dateStr: string): string {
 const styles = StyleSheet.create({
   root: { flex: 1 },
 
-  topBar: {
+  // Folders layer
+  foldersHeader: {
     flexDirection:     'row',
     alignItems:        'center',
-    paddingHorizontal: SPACING[3],
-    paddingVertical:   SPACING[2],
-    borderBottomWidth: 1,
+    justifyContent:    'space-between',
+    padding:           SPACING[4],
+    marginTop:         SPACING[4],
+  },
+  foldersTitle: {
+    fontFamily:    FONTS.displayBold,
+    fontSize:      FONT_SIZE.xl,
+    letterSpacing: 1,
+  },
+  addFolderBtn: {
+    width: 34, height: 34, borderRadius: RADIUS.full, borderWidth: 1,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  foldersListContent: {
+    paddingHorizontal: SPACING[4],
+    paddingBottom:     SPACING[12],
+  },
+  folderRow: {
+    flexDirection:     'row',
+    alignItems:        'center',
+    gap:               SPACING[3],
+    paddingHorizontal: SPACING[4],
+    paddingVertical:   SPACING[3],
+    borderRadius:      RADIUS.lg,
+    borderWidth:       1,
+  },
+  folderIconWrap: {
+    width: 38, height: 38, borderRadius: RADIUS.md,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  folderInfo:   { flex: 1, gap: 2 },
+  folderName:   { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.base },
+  journalBadge: { fontSize: 9, letterSpacing: 0.5, textTransform: 'uppercase' },
+  entryCount:   { fontFamily: FONTS.mono, fontSize: FONT_SIZE.sm },
+  chevron:      { fontSize: 20, fontFamily: FONTS.body },
+
+  // Calendar / Notes layer
+  layerHeader: {
+    flexDirection:     'row',
+    alignItems:        'center',
     gap:               SPACING[2],
+    paddingHorizontal: SPACING[4],
+    paddingVertical:   SPACING[3],
+    borderBottomWidth: 1,
   },
-  toggleBtn: {
-    flexDirection:     'row',
-    alignItems:        'center',
-    gap:               SPACING[1],
-    borderWidth:       1,
-    borderRadius:      RADIUS.full,
-    paddingHorizontal: SPACING[2.5],
-    paddingVertical:   SPACING[1],
-  },
-  toggleBtnText: {
-    fontFamily: FONTS.bodySemiBold,
-    fontSize:   FONT_SIZE.xs,
-  },
-  activeFolderChip: {
-    flexDirection:     'row',
-    alignItems:        'center',
-    gap:               SPACING[1],
-    borderWidth:       1,
-    borderRadius:      RADIUS.full,
-    paddingHorizontal: SPACING[2.5],
-    paddingVertical:   SPACING[1],
-    maxWidth:          140,
-  },
-  activeFolderChipText: {
-    fontFamily: FONTS.bodySemiBold,
-    fontSize:   FONT_SIZE.xs,
+  backBtn: { padding: SPACING[1], marginRight: SPACING[1] },
+  layerTitle: {
+    flex:       1,
+    fontFamily: FONTS.displayBold,
+    fontSize:   FONT_SIZE.lg,
+    marginLeft: SPACING[1],
   },
   addNoteBtn: {
     borderRadius:      RADIUS.full,
     paddingHorizontal: SPACING[3],
-    paddingVertical:   SPACING[1],
+    paddingVertical:   SPACING[1.5],
   },
   addNoteBtnText: {
     fontFamily: FONTS.bodyBold,
     fontSize:   FONT_SIZE.xs,
     color:      '#1A1628',
   },
-
-  body: {
-    flex:          1,
-    flexDirection: 'row',
+  calNavWrap: { paddingTop: SPACING[4], paddingBottom: SPACING[3] },
+  listContent: {
+    paddingHorizontal: SPACING[4],
+    paddingBottom:     SPACING[16],
   },
-
-  folderSidebar: {
-    borderRightWidth: 1,
-    paddingTop:       SPACING[3],
-  },
-  sidebarHeader: {
-    flexDirection:    'row',
-    alignItems:       'center',
-    justifyContent:   'space-between',
-    paddingHorizontal: SPACING[3],
-    marginBottom:     SPACING[1],
-  },
-  sidebarTitle: { fontFamily: FONTS.displayBold, fontSize: FONT_SIZE.xs, letterSpacing: 2.5 },
-  addBtn: {
-    width: 22, height: 22, borderRadius: RADIUS.md, borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  collapseBtn: {
-    width: 22, height: 22, borderRadius: RADIUS.md, borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  folderRow: {
-    flexDirection:    'row',
-    alignItems:       'center',
-    gap:              SPACING[2],
-    paddingHorizontal: SPACING[3],
-    paddingVertical:  SPACING[2],
-    marginHorizontal: SPACING[1],
-    borderRadius:     RADIUS.md,
-    marginVertical:   1,
-  },
-  folderInfo:   { flex: 1, gap: 1 },
-  folderName:   { fontSize: FONT_SIZE.xs },
-  journalBadge: { fontSize: 8, letterSpacing: 0.5, textTransform: 'uppercase' },
-  entryCount:   { fontFamily: FONTS.mono, fontSize: FONT_SIZE.xs },
-
-  entryPanel: {
-    borderRightWidth: 1,
-    flexDirection:    'column',
-  },
-  calNavWrap: { padding: SPACING[2] },
-  entryListHeader: {
-    flexDirection:    'row',
-    alignItems:       'center',
-    justifyContent:   'space-between',
-    paddingHorizontal: SPACING[3],
-    paddingVertical:  SPACING[2],
-    borderBottomWidth: 1,
-  },
-  folderTitle:   { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.sm, flex: 1 },
-  newEntryBtn: {
-    width: 22, height: 22, borderRadius: RADIUS.md, borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  entryListContent: { padding: SPACING[2] },
   entryItem: {
-    borderRadius:  RADIUS.lg,
-    borderWidth:   1,
-    padding:       SPACING[3],
-    marginBottom:  SPACING[2],
-    gap:           2,
+    borderRadius: RADIUS.lg,
+    borderWidth:  1,
+    padding:      SPACING[4],
+    gap:          3,
   },
   entryDate:    { fontFamily: FONTS.mono,         fontSize: FONT_SIZE.xs },
-  entryTitle:   { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.sm },
-  entryPreview: { fontFamily: FONTS.body,         fontSize: FONT_SIZE.xs, lineHeight: 16 },
-  emptyText:    { fontFamily: FONTS.body,         fontSize: FONT_SIZE.xs, textAlign: 'center', marginTop: SPACING[4], lineHeight: 18, color: 'gray' },
+  entryTitle:   { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.base },
+  entryPreview: { fontFamily: FONTS.body,         fontSize: FONT_SIZE.sm, lineHeight: 18 },
+  emptyText: {
+    fontFamily: FONTS.body,
+    fontSize:   FONT_SIZE.sm,
+    textAlign:  'center',
+    marginTop:  SPACING[6],
+    lineHeight: 20,
+  },
 
-  editorPanel: { flex: 1 },
-  editorEmpty: {
-    flex: 1, alignItems: 'center', justifyContent: 'center',
-    gap: SPACING[3],
-    padding: SPACING[4],
-  },
-  emptyEditorText: {
-    fontFamily: FONTS.body, fontSize: FONT_SIZE.base, textAlign: 'center',
-  },
-  openNotesBtn: {
-    borderWidth:       1,
-    borderRadius:      RADIUS.full,
-    paddingHorizontal: SPACING[4],
-    paddingVertical:   SPACING[2],
-  },
+  editorLoading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
   // Modal
   modalScrim:    { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING[6] },
@@ -667,7 +531,6 @@ const styles = StyleSheet.create({
   newFolderTitle: { fontFamily: FONTS.displayBold, fontSize: FONT_SIZE.lg, letterSpacing: 1 },
   fieldLabel:    { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs, letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: SPACING[1] },
   nameInput:     { fontFamily: FONTS.body, fontSize: FONT_SIZE.base, borderWidth: 1, borderRadius: RADIUS.lg, paddingHorizontal: SPACING[4], paddingVertical: SPACING[3] },
-  iconOpt:       { width: 42, height: 42, borderRadius: RADIUS.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginRight: SPACING[2] },
   colorGrid:     { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING[2] },
   colorSwatch:   { width: 32, height: 32, borderRadius: RADIUS.full },
   colorActive:   { borderWidth: 3, borderColor: '#fff' },

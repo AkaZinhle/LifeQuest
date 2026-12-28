@@ -1,19 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
-  ScrollView, Modal, Pressable, StyleSheet, Platform, Switch,
+  ScrollView, Modal, Pressable, StyleSheet, Platform, Switch, KeyboardAvoidingView,
 } from 'react-native';
 import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Q } from '@nozbe/watermelondb';
 import { collections } from '../../db';
 import { useTheme } from '../../store/useThemeStore';
-import { AppIcon, GlassPanel, GoldDivider, IconPicker } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider, IconPicker, SheetTopBar, useSheetDrag } from '../ui';
 import { formatMinutes } from '../../utils/timelineLayout';
 import type Habit from '../../db/models/Habit';
 import type { HabitType } from '../../db/models/Habit';
 import type { CreateHabitParams } from '../../hooks/useHabits';
 import { FONTS, FONT_SIZE, SPACING, RADIUS } from '../../constants/theme';
+import { scheduleNotification, cancelNotification } from '../../services/notifications';
+import {
+  DEFAULT_SCHEDULE, DAY_LETTERS, buildSchedule, parseSchedule, scheduleSummary, scheduleTypeLabel,
+} from '../../utils/habitSchedule';
+import type { HabitSchedule, ScheduleType } from '../../utils/habitSchedule';
 
 // ─── Presets ──────────────────────────────────────────────────────────────────
 const HABIT_COLORS = [
@@ -21,13 +26,28 @@ const HABIT_COLORS = [
   '#E05C6A', '#4FC3F7', '#FFB74D', '#F06292',
 ];
 
-const RECURRENCE_OPTIONS = [
-  { label: 'Every day',       value: 'FREQ=DAILY' },
-  { label: 'Weekdays',        value: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR' },
-  { label: 'Weekends',        value: 'FREQ=WEEKLY;BYDAY=SA,SU' },
-  { label: 'Mon / Wed / Fri', value: 'FREQ=WEEKLY;BYDAY=MO,WE,FR' },
-  { label: 'Weekly',          value: 'FREQ=WEEKLY' },
+const SCHEDULE_TYPES: { id: ScheduleType; label: string; icon: string }[] = [
+  { id: 'daily',    label: 'Every day',        icon: 'cool:calendar-check' },
+  { id: 'specific', label: 'On specific days', icon: 'cool:calendar-days' },
+  { id: 'weekly',   label: 'Times a week',     icon: 'cool:calendar-week' },
+  { id: 'monthly',  label: 'Times a month',    icon: 'cool:calendar' },
+  { id: 'interval', label: 'Every few days',   icon: 'cool:calendar-sync-corner' },
 ];
+
+const DAY_ORDER = [0, 1, 2, 3, 4, 5, 6];
+
+const DAY_PRESETS: { label: string; days: number[] }[] = [
+  { label: 'Weekdays',  days: [1, 2, 3, 4, 5] },
+  { label: 'Weekends',  days: [0, 6] },
+  { label: 'Every day', days: [0, 1, 2, 3, 4, 5, 6] },
+];
+
+function sameDaySet(a: number[], b: number[]): boolean {
+  if (a.length !== b.length) return false;
+  const sa = [...a].sort();
+  const sb = [...b].sort();
+  return sa.every((v, i) => v === sb[i]);
+}
 
 const TIMER_PRESETS = [
   { label: '5m',  seconds: 300 },
@@ -67,14 +87,17 @@ interface HabitFormSheetProps {
 export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: HabitFormSheetProps) {
   const t         = useTheme();
   const isEditing = !!habit;
+  const { panHandlers, animatedStyle } = useSheetDrag(visible, onClose);
 
   const [name,          setName]          = useState('');
+  const [isQuit,        setIsQuit]        = useState(false);
   const [icon,          setIcon]          = useState('cool:activity');
   const [color,         setColor]         = useState(HABIT_COLORS[0]);
   const [type,          setType]          = useState<HabitType>('boolean');
   const [target,        setTarget]        = useState('1');
   const [unit,          setUnit]          = useState('');
-  const [recur,         setRecur]         = useState(RECURRENCE_OPTIONS[0].value);
+  const [schedule,      setSchedule]      = useState<HabitSchedule>(DEFAULT_SCHEDULE);
+  const [scheduleOpen,  setScheduleOpen]  = useState(false);
   const [reminderTime,  setReminderTime]  = useState('');
   const [showTimePicker,setShowTimePicker]= useState(false);
   const [xpReward,      setXpReward]      = useState('15');
@@ -87,6 +110,7 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
   useEffect(() => {
     if (habit) {
       setName(habit.name);
+      setIsQuit(!!habit.isQuit);
       setIcon(habit.icon);
       setColor(habit.colorHex);
       setType(habit.type);
@@ -95,13 +119,10 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
       
       const rawRule = habit.recurrenceRule || '';
       const match = rawRule.match(/;REMINDER=(\d{1,2}:\d{2})/);
-      if (match) {
-        setReminderTime(match[1]);
-        setRecur(rawRule.replace(/;REMINDER=\d{1,2}:\d{2}/, ''));
-      } else {
-        setReminderTime('');
-        setRecur(rawRule || RECURRENCE_OPTIONS[0].value);
-      }
+      const baseRule = match ? rawRule.replace(/;REMINDER=\d{1,2}:\d{2}/, '') : rawRule;
+      setReminderTime(match ? match[1] : '');
+      setSchedule(parseSchedule(baseRule || 'FREQ=DAILY'));
+      setScheduleOpen(false);
 
       setXpReward(String(habit.xpReward));
 
@@ -128,33 +149,66 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
           setAddToDayPlan(false);
         });
     } else {
-      setName(''); setIcon('cool:activity'); setColor(HABIT_COLORS[0]);
+      setName(''); setIsQuit(false); setIcon('cool:activity'); setColor(HABIT_COLORS[0]);
       setType('boolean'); setTarget('1'); setUnit('');
-      setRecur(RECURRENCE_OPTIONS[0].value); setReminderTime(''); setXpReward('15');
+      setSchedule(DEFAULT_SCHEDULE); setScheduleOpen(false); setReminderTime(''); setXpReward('15');
       setAddToDayPlan(false);
       setDayPlanTime(-1);
       setDayPlanDuration(30);
     }
   }, [habit, visible]);
 
-  const handleSave = () => {
+// ... inside HabitFormSheet component
+  const updateSchedule = (patch: Partial<HabitSchedule>) => {
+    setSchedule((prev) => ({ ...prev, ...patch }));
+  };
+
+  const toggleDay = (wd: number) => {
+    setSchedule((prev) => ({
+      ...prev,
+      days: prev.days.includes(wd)
+        ? prev.days.filter((d) => d !== wd)
+        : [...prev.days, wd].sort(),
+    }));
+  };
+
+  const handleSave = async () => {
     if (!name.trim()) return;
-    const finalRecur = reminderTime ? `${recur};REMINDER=${reminderTime}` : recur;
+    if (!isQuit && schedule.type === 'specific' && schedule.days.length === 0) return;
+    const schedRule = isQuit ? 'FREQ=DAILY' : buildSchedule(schedule);
+    const finalRecur = reminderTime ? `${schedRule};REMINDER=${reminderTime}` : schedRule;
+
+    // Convert reminderTime (HH:mm) to Date (build habits only)
+    let reminderDate: Date | null = null;
+    if (!isQuit && reminderTime) {
+       const [h, m] = reminderTime.split(':').map(Number);
+       reminderDate = new Date();
+       reminderDate.setHours(h, m, 0, 0);
+       // If in the past, move to tomorrow
+       if (reminderDate < new Date()) reminderDate.setDate(reminderDate.getDate() + 1);
+    }
+
     onSave({
       name:           name.trim(),
       icon,
       colorHex:       color,
-      type,
-      targetValue:    parseFloat(target) || 1,
-      unitLabel:      unit.trim(),
+      type:           isQuit ? 'boolean' : type,
+      targetValue:    isQuit ? 1 : (parseFloat(target) || 1),
+      unitLabel:      isQuit ? '' : unit.trim(),
       recurrenceRule: finalRecur,
       xpReward:       parseInt(xpReward) || 15,
-      dayPlan: {
+      isQuit,
+      dayPlan: isQuit ? undefined : {
         addToDay:        addToDayPlan,
         startTime:       dayPlanTime,
         durationMinutes: dayPlanDuration,
       },
     });
+
+    if (!isQuit && reminderDate) {
+      await scheduleNotification(name.trim(), 'Time for your habit!', reminderDate, habit?.id ?? 'new-habit');
+    }
+
     onClose();
   };
 
@@ -167,23 +221,57 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
         <Animated.View
           entering={SlideInDown.springify().damping(22)}
           exiting={SlideOutDown.duration(220)}
-          style={styles.sheetWrap}
+          style={[styles.sheetWrap, animatedStyle]}
         >
-          <Pressable style={{ maxHeight: '100%' }}>
-            <GlassPanel padding={false} radius={24} accentBorder style={{ maxHeight: '100%' }}>
-              <View style={styles.handle}>
-                <View style={[styles.handleBar, { backgroundColor: t.bgPanelBorder }]} />
-              </View>
+          <Pressable style={{ maxHeight: '100%', flexShrink: 1 }} onPress={(e) => e.stopPropagation()}>
+            <GlassPanel padding={false} radius={24} accentBorder style={{ maxHeight: '100%', flexShrink: 1 }}>
+              <SheetTopBar
+                panHandlers={panHandlers}
+                onClose={onClose}
+                borderColor={t.bgPanelBorder}
+                iconColor={t.textMuted}
+              />
 
-              <ScrollView
-                contentContainerStyle={styles.content}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={true}
+              <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
+                style={{ flexShrink: 1 }}
               >
+                <ScrollView
+                  style={{ flexShrink: 1 }}
+                  contentContainerStyle={styles.content}
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="on-drag"
+                  nestedScrollEnabled={true}
+                >
                 <Text style={[styles.title, { color: t.accentGold }]}>
                   {isEditing ? 'Edit Habit' : 'New Habit'}
                 </Text>
                 <GoldDivider margin={SPACING[3]} />
+
+                {/* Build or Quit switch */}
+                <View style={[styles.modeSwitch, { backgroundColor: t.bgCard, borderColor: t.bgPanelBorder }]}>
+                  {([
+                    { quit: false, label: 'Build a Habit' },
+                    { quit: true,  label: 'Quit a Habit' },
+                  ] as const).map((opt) => {
+                    const active = isQuit === opt.quit;
+                    return (
+                      <TouchableOpacity
+                        key={opt.label}
+                        onPress={() => setIsQuit(opt.quit)}
+                        style={[
+                          styles.modeOption,
+                          active && { backgroundColor: `${color}22`, borderColor: color },
+                        ]}
+                      >
+                        <Text style={[styles.modeText, { color: active ? color : t.textMuted }]}>
+                          {opt.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
 
                 {/* Name */}
                 <TextInput
@@ -216,6 +304,7 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
                   ))}
                 </View>
 
+                {!isQuit && (<>
                 {/* Type */}
                 <Text style={[styles.label, { color: t.textMuted }]}>Type</Text>
                 {TYPE_OPTIONS.map((opt) => (
@@ -334,27 +423,156 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
                   </View>
                 )}
 
-                {/* Recurrence */}
+                {/* Schedule */}
                 <Text style={[styles.label, { color: t.textMuted }]}>Schedule</Text>
-                <View style={styles.recurRow}>
-                  {RECURRENCE_OPTIONS.map((opt) => (
-                    <TouchableOpacity
-                      key={opt.value}
-                      onPress={() => setRecur(opt.value)}
-                      style={[
-                        styles.recurChip,
-                        {
-                          backgroundColor: recur === opt.value ? `${color}22` : t.bgCard,
-                          borderColor:     recur === opt.value ? color : t.bgPanelBorder,
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.recurText, { color: recur === opt.value ? color : t.textMuted }]}>
-                        {opt.label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
+                <TouchableOpacity
+                  onPress={() => setScheduleOpen((o) => !o)}
+                  activeOpacity={0.85}
+                  style={[
+                    styles.typeOption,
+                    {
+                      backgroundColor: scheduleOpen ? `${color}18` : t.bgCard,
+                      borderColor:     scheduleOpen ? color : t.bgPanelBorder,
+                    },
+                  ]}
+                >
+                  <AppIcon
+                    name={SCHEDULE_TYPES.find((s) => s.id === schedule.type)?.icon ?? 'cool:calendar'}
+                    size={18}
+                    color={scheduleOpen ? color : t.textMuted}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.typeLabel, { color: scheduleOpen ? color : t.textPrimary }]}>
+                      {scheduleTypeLabel(schedule.type)}
+                    </Text>
+                    <Text style={[styles.typeDesc, { color: t.textMuted }]}>
+                      {scheduleSummary(schedule)}
+                    </Text>
+                  </View>
+                  <AppIcon
+                    name={scheduleOpen ? 'cool:chevron-up' : 'cool:chevron-down'}
+                    size={16}
+                    color={t.textMuted}
+                  />
+                </TouchableOpacity>
+
+                {scheduleOpen && (
+                  <View style={[styles.schedulePanel, { backgroundColor: t.bgCard, borderColor: t.bgPanelBorder }]}>
+                    {SCHEDULE_TYPES.map((opt) => {
+                      const active = schedule.type === opt.id;
+                      return (
+                        <TouchableOpacity
+                          key={opt.id}
+                          onPress={() => updateSchedule({ type: opt.id })}
+                          style={[
+                            styles.scheduleOption,
+                            {
+                              backgroundColor: active ? `${color}18` : t.bgPrimary,
+                              borderColor:     active ? color : t.bgPanelBorder,
+                            },
+                          ]}
+                        >
+                          <AppIcon name={opt.icon} size={16} color={active ? color : t.textMuted} />
+                          <Text style={[styles.scheduleOptionText, { color: active ? color : t.textPrimary }]}>
+                            {opt.label}
+                          </Text>
+                          {active && <Text style={{ color }}>✓</Text>}
+                        </TouchableOpacity>
+                      );
+                    })}
+
+                    {schedule.type === 'specific' && (
+                      <View style={[styles.scheduleOptionsBox, { borderColor: t.bgPanelBorder, backgroundColor: t.bgPrimary }]}>
+                        <Text style={[styles.subFieldLabel, { color: t.textMuted }]}>Choose days</Text>
+                        <View style={styles.dayRow}>
+                          {DAY_ORDER.map((wd) => {
+                            const selected = schedule.days.includes(wd);
+                            return (
+                              <TouchableOpacity
+                                key={wd}
+                                onPress={() => toggleDay(wd)}
+                                style={[
+                                  styles.dayChip,
+                                  {
+                                    backgroundColor: selected ? `${color}22` : t.bgCard,
+                                    borderColor:     selected ? color : t.bgPanelBorder,
+                                  },
+                                ]}
+                              >
+                                <Text style={[styles.dayChipText, { color: selected ? color : t.textMuted }]}>
+                                  {DAY_LETTERS[wd]}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+
+                        <Text style={[styles.subFieldLabel, { color: t.textMuted, marginTop: SPACING[2] }]}>Presets</Text>
+                        <View style={styles.presetRow}>
+                          {DAY_PRESETS.map((p) => {
+                            const isSelected = sameDaySet(schedule.days, p.days);
+                            return (
+                              <TouchableOpacity
+                                key={p.label}
+                                onPress={() => updateSchedule({ days: [...p.days] })}
+                                style={[
+                                  styles.recurChip,
+                                  {
+                                    backgroundColor: isSelected ? `${color}22` : t.bgCard,
+                                    borderColor:     isSelected ? color : t.bgPanelBorder,
+                                  },
+                                ]}
+                              >
+                                <Text style={[styles.recurText, { color: isSelected ? color : t.textMuted }]}>
+                                  {p.label}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+
+                        {schedule.days.length === 0 && (
+                          <Text style={[styles.scheduleHint, { color: t.accentRed }]}>
+                            Pick at least one day.
+                          </Text>
+                        )}
+                      </View>
+                    )}
+
+                    {schedule.type === 'weekly' && (
+                      <CountStepper
+                        label="How many times a week"
+                        value={schedule.weeklyTimes}
+                        min={1}
+                        max={7}
+                        color={color}
+                        onChange={(v) => updateSchedule({ weeklyTimes: v })}
+                      />
+                    )}
+
+                    {schedule.type === 'monthly' && (
+                      <CountStepper
+                        label="How many times a month"
+                        value={schedule.monthlyTimes}
+                        min={1}
+                        max={31}
+                        color={color}
+                        onChange={(v) => updateSchedule({ monthlyTimes: v })}
+                      />
+                    )}
+
+                    {schedule.type === 'interval' && (
+                      <CountStepper
+                        label="Repeat every (days)"
+                        value={schedule.interval}
+                        min={2}
+                        max={30}
+                        color={color}
+                        onChange={(v) => updateSchedule({ interval: v })}
+                      />
+                    )}
+                  </View>
+                )}
 
                 {/* Reminder Time */}
                 <Text style={[styles.label, { color: t.textMuted }]}>Reminder</Text>
@@ -519,6 +737,8 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
                   />
                 )}
 
+                </>)}
+
                 {/* XP reward */}
                 <View style={styles.row}>
                   <Text style={[styles.label, { color: t.textMuted, flex: 1 }]}>XP reward</Text>
@@ -556,11 +776,51 @@ export function HabitFormSheet({ visible, habit, onSave, onDelete, onClose }: Ha
                   </TouchableOpacity>
                 </View>
               </ScrollView>
-            </GlassPanel>
-          </Pressable>
-        </Animated.View>
-      </Pressable>
-    </Modal>
+            </KeyboardAvoidingView>
+          </GlassPanel>
+        </Pressable>
+      </Animated.View>
+    </Pressable>
+  </Modal>
+);
+}
+
+function CountStepper({
+  label, value, min, max, color, onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  color: string;
+  onChange: (value: number) => void;
+}) {
+  const t = useTheme();
+  return (
+    <View style={[styles.stepperBox, { borderColor: t.bgPanelBorder, backgroundColor: t.bgPrimary }]}>
+      <Text style={[styles.subFieldLabel, { color: t.textMuted, flex: 1 }]}>{label}</Text>
+      <TouchableOpacity
+        onPress={() => onChange(Math.max(min, value - 1))}
+        disabled={value <= min}
+        style={[
+          styles.stepBtn,
+          { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard, opacity: value <= min ? 0.4 : 1 },
+        ]}
+      >
+        <AppIcon name="cool:minus" size={14} color={color} />
+      </TouchableOpacity>
+      <Text style={[styles.stepValue, { color: t.textPrimary }]}>{value}</Text>
+      <TouchableOpacity
+        onPress={() => onChange(Math.min(max, value + 1))}
+        disabled={value >= max}
+        style={[
+          styles.stepBtn,
+          { borderColor: color, backgroundColor: `${color}22`, opacity: value >= max ? 0.4 : 1 },
+        ]}
+      >
+        <AppIcon name="cool:plus" size={14} color={color} />
+      </TouchableOpacity>
+    </View>
   );
 }
 
@@ -601,12 +861,33 @@ const styles = StyleSheet.create({
   sheetWrap: {
     margin:       SPACING[3],
     marginBottom: Platform.OS === 'ios' ? SPACING[6] : SPACING[4],
+    flex: 1,
     maxHeight:    '88%',
   },
   handle:    { alignItems: 'center', paddingTop: SPACING[2] },
   handleBar: { width: 40, height: 4, borderRadius: RADIUS.full },
   content:   { padding: SPACING[5], gap: SPACING[3] },
   title:     { fontFamily: FONTS.displayBold, fontSize: FONT_SIZE.xl, letterSpacing: 1 },
+  modeSwitch: {
+    flexDirection:  'row',
+    borderWidth:    1,
+    borderRadius:   RADIUS.full,
+    padding:        3,
+    gap:            3,
+  },
+  modeOption: {
+    flex:              1,
+    borderWidth:       1,
+    borderColor:       'transparent',
+    borderRadius:      RADIUS.full,
+    paddingVertical:   SPACING[2],
+    alignItems:        'center',
+    justifyContent:    'center',
+  },
+  modeText: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize:   FONT_SIZE.sm,
+  },
   label:     { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs, letterSpacing: 1.5, textTransform: 'uppercase' },
   subFieldLabel: {
     fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs,
@@ -675,6 +956,82 @@ const styles = StyleSheet.create({
   subLabel:  { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs, marginBottom: 4 },
   row:       { flexDirection: 'row', alignItems: 'flex-end', gap: SPACING[3] },
   smallInput: { borderWidth: 1, borderRadius: RADIUS.lg, paddingHorizontal: SPACING[3], paddingVertical: SPACING[2], fontFamily: FONTS.mono, fontSize: FONT_SIZE.base },
+  schedulePanel: {
+    borderWidth:    1,
+    borderRadius:   RADIUS.lg,
+    padding:        SPACING[3],
+    gap:            SPACING[2],
+  },
+  scheduleOption: {
+    flexDirection:     'row',
+    alignItems:        'center',
+    gap:               SPACING[2.5],
+    borderWidth:       1,
+    borderRadius:      RADIUS.lg,
+    paddingHorizontal: SPACING[3],
+    paddingVertical:   SPACING[2],
+  },
+  scheduleOptionText: {
+    flex:       1,
+    fontFamily: FONTS.bodySemiBold,
+    fontSize:   FONT_SIZE.sm,
+  },
+  scheduleOptionsBox: {
+    borderWidth:    1,
+    borderRadius:   RADIUS.lg,
+    padding:        SPACING[3],
+  },
+  scheduleHint: {
+    fontFamily: FONTS.body,
+    fontSize:   FONT_SIZE.xs,
+    marginTop:  SPACING[2],
+  },
+  dayRow: {
+    flexDirection:  'row',
+    justifyContent: 'space-between',
+    marginTop:      SPACING[1.5],
+  },
+  dayChip: {
+    width:          36,
+    height:         36,
+    borderRadius:   RADIUS.full,
+    borderWidth:    1,
+    alignItems:     'center',
+    justifyContent: 'center',
+  },
+  dayChipText: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize:   FONT_SIZE.sm,
+  },
+  presetRow: {
+    flexDirection: 'row',
+    flexWrap:      'wrap',
+    gap:           SPACING[2],
+    marginTop:     SPACING[1.5],
+  },
+  stepperBox: {
+    flexDirection:     'row',
+    alignItems:        'center',
+    gap:               SPACING[2],
+    borderWidth:       1,
+    borderRadius:      RADIUS.lg,
+    paddingHorizontal: SPACING[3],
+    paddingVertical:   SPACING[2],
+  },
+  stepBtn: {
+    width:          32,
+    height:         32,
+    borderRadius:   RADIUS.full,
+    borderWidth:    1,
+    alignItems:     'center',
+    justifyContent: 'center',
+  },
+  stepValue: {
+    fontFamily: FONTS.monoBold,
+    fontSize:   FONT_SIZE.base,
+    minWidth:   24,
+    textAlign:  'center',
+  },
   recurRow:  { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING[2] },
   recurChip: { borderWidth: 1, borderRadius: RADIUS.full, paddingHorizontal: SPACING[3], paddingVertical: SPACING[1] },
   recurText: { fontFamily: FONTS.body, fontSize: FONT_SIZE.sm },

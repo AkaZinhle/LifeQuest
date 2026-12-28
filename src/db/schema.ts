@@ -14,7 +14,7 @@ import { appSchema, tableSchema } from '@nozbe/watermelondb';
  */
 
 export default appSchema({
-  version: 2,
+  version: 6,
   tables: [
 
     // ─────────────────────────────────────────────
@@ -96,6 +96,7 @@ export default appSchema({
         // last_interacted_at: updated on open/edit/complete — drives stale detection
         { name: 'last_interacted_at', type: 'number' },
         { name: 'is_stale_dismissed', type: 'boolean' },
+        { name: 'sort_order',         type: 'number' },
         { name: 'created_at',         type: 'number' },
         { name: 'updated_at',         type: 'number' },
       ],
@@ -126,6 +127,8 @@ export default appSchema({
         { name: 'longest_streak',  type: 'number' },
         // ─────────────────────────────────────────────────────────────────────
         { name: 'is_archived',     type: 'boolean' },
+        // is_quit: true = "Quit a Habit" (bool, no schedule; complete = day off)
+        { name: 'is_quit',         type: 'boolean' },
         { name: 'created_at',      type: 'number' },
         { name: 'updated_at',      type: 'number' },
       ],
@@ -143,6 +146,8 @@ export default appSchema({
         // value: 1 for boolean, N for numeric, elapsed seconds for timer
         { name: 'value',       type: 'number' },
         { name: 'is_complete', type: 'boolean' },
+        // note: optional short note for this day; '' = none
+        { name: 'note',        type: 'string' },
         { name: 'created_at',  type: 'number' },
       ],
     }),
@@ -292,6 +297,7 @@ export default appSchema({
         { name: 'icon',         type: 'string' },    // '' = default
         { name: 'coin_cost',    type: 'number' },
         { name: 'is_archived',  type: 'boolean' },
+        { name: 'sort_order',   type: 'number' },
         { name: 'created_at',   type: 'number' },
         { name: 'updated_at',   type: 'number' },
       ],

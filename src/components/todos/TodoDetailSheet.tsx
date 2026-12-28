@@ -1,15 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
   ScrollView, Modal, Pressable, StyleSheet, Switch,
-  Platform,
+  Platform, KeyboardAvoidingView,
 } from 'react-native';
 import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Q } from '@nozbe/watermelondb';
 import { collections } from '../../db';
 import { useTheme } from '../../store/useThemeStore';
-import { AppIcon, GlassPanel, GoldDivider, IconPicker } from '../ui';
+import { AppIcon, GlassPanel, GoldDivider, IconPicker, SheetTopBar, useSheetDrag } from '../ui';
 import { formatMinutes } from '../../utils/timelineLayout';
 import type Todo from '../../db/models/Todo';
 import type { TodoPriority } from '../../db/models/Todo';
@@ -29,6 +29,13 @@ interface TodoDetailSheetProps {
   onClose:       () => void;
 }
 
+type ChecklistDraft = {
+  key:       string;
+  id?:       string;
+  title:     string;
+  completed: boolean;
+};
+
 const PRIORITIES: TodoPriority[] = ['none', 'low', 'medium', 'high'];
 
 const PRIORITY_LABELS: Record<TodoPriority, string> = {
@@ -47,6 +54,8 @@ const RECURRENCE_OPTIONS = [
   { label: 'Monthly', value: 'FREQ=MONTHLY' },
 ];
 
+import { scheduleNotification } from '../../services/notifications';
+
 // ─── Component ────────────────────────────────────────────────────────────────
 export function TodoDetailSheet({
   visible,
@@ -60,6 +69,7 @@ export function TodoDetailSheet({
   const t           = useTheme();
   const accentColor = listColor ?? t.interactive;
   const isEditing   = !!todo;
+  const { panHandlers, animatedStyle } = useSheetDrag(visible, onClose);
 
   // ── Form state ─────────────────────────────────────────────────────────────
   const [title,           setTitle]           = useState('');
@@ -72,6 +82,8 @@ export function TodoDetailSheet({
   const [addToDayPlan,    setAddToDayPlan]    = useState(false);
   const [dayPlanTime,     setDayPlanTime]     = useState<number>(-1); // -1 = Inbox
   const [dayPlanDuration, setDayPlanDuration] = useState<number>(30);
+  const [checklist,       setChecklist]       = useState<ChecklistDraft[]>([]);
+  const draftCounter = useRef(0);
   
   type PickerMode = 'dueDate_date' | 'dueDate_time' | 'reminder_date' | 'reminder_time' | 'dayPlan_time' | null;
   const [activePicker,    setActivePicker]    = useState<PickerMode>(null);
@@ -86,6 +98,22 @@ export function TodoDetailSheet({
       setDueDate(todo.dueDate ?? null);
       setReminderAt(todo.reminderAt ?? null);
       setRecurrenceRule(todo.recurrenceRule ?? '');
+
+      // Load existing checklist items (subtasks)
+      setChecklist([]);
+      collections.todos
+        .query(Q.where('parent_todo_id', todo.id))
+        .fetch()
+        .then((items) => {
+          const sorted = [...items].sort((a, b) => a.sortOrder - b.sortOrder);
+          setChecklist(sorted.map((item) => ({
+            key:       item.id,
+            id:        item.id,
+            title:     item.title,
+            completed: item.isCompleted,
+          })));
+        })
+        .catch(() => setChecklist([]));
 
       collections.dayPlanEvents
         .query(Q.where('todo_id', todo.id))
@@ -115,10 +143,27 @@ export function TodoDetailSheet({
       setAddToDayPlan(false);
       setDayPlanTime(-1);
       setDayPlanDuration(30);
+      setChecklist([]);
     }
   }, [todo, visible]);
 
-  const handleSave = () => {
+  const addChecklistRow = () => {
+    draftCounter.current += 1;
+    setChecklist((prev) => [
+      ...prev,
+      { key: `draft-${draftCounter.current}`, title: '', completed: false },
+    ]);
+  };
+
+  const updateChecklistTitle = (key: string, title: string) => {
+    setChecklist((prev) => prev.map((c) => (c.key === key ? { ...c, title } : c)));
+  };
+
+  const removeChecklistRow = (key: string) => {
+    setChecklist((prev) => prev.filter((c) => c.key !== key));
+  };
+
+  const handleSave = async () => {
     if (!title.trim()) return;
 
     const dayPlanConfig = {
@@ -126,6 +171,10 @@ export function TodoDetailSheet({
       startTime:       dayPlanTime,
       durationMinutes: dayPlanDuration,
     };
+
+    const checklistPayload = checklist
+      .filter((c) => c.title.trim().length > 0)
+      .map((c) => ({ id: c.id, title: c.title.trim() }));
 
     if (isEditing) {
       onSave({
@@ -137,6 +186,7 @@ export function TodoDetailSheet({
         reminderAt,
         recurrenceRule,
         dayPlan:       dayPlanConfig,
+        checklist:     checklistPayload,
       } as UpdateTodoParams);
     } else {
       onSave({
@@ -149,8 +199,14 @@ export function TodoDetailSheet({
         reminderAt,
         recurrenceRule,
         dayPlan:       dayPlanConfig,
+        checklist:     checklistPayload,
       } as CreateTodoParams);
     }
+
+    if (reminderAt && reminderAt > new Date()) {
+      await scheduleNotification(title.trim(), notes.trim() || 'Time for your quest!', reminderAt, todo?.id ?? 'new-todo');
+    }
+    
     onClose();
   };
 
@@ -163,20 +219,30 @@ export function TodoDetailSheet({
         <Animated.View
           entering={SlideInDown.springify().damping(22)}
           exiting={SlideOutDown.duration(220)}
-          style={styles.sheetWrap}
+          style={[styles.sheetWrap, animatedStyle]}
         >
-          <Pressable style={{ maxHeight: '100%' }}>
-            <GlassPanel padding={false} radius={24} accentBorder style={{ maxHeight: '100%' }}>
-              {/* Handle */}
-              <View style={styles.handle}>
-                <View style={[styles.handleBar, { backgroundColor: t.bgPanelBorder }]} />
-              </View>
+          <Pressable style={{ maxHeight: '100%', flexShrink: 1 }} onPress={(e) => e.stopPropagation()}>
+            <GlassPanel padding={false} radius={24} accentBorder style={{ maxHeight: '100%', flexShrink: 1 }}>
+              <SheetTopBar
+                panHandlers={panHandlers}
+                onClose={onClose}
+                borderColor={t.bgPanelBorder}
+                iconColor={t.textMuted}
+              />
 
-              <ScrollView
-                contentContainerStyle={styles.content}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={true}
+              <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
+                style={{ flexShrink: 1 }}
               >
+                <ScrollView
+                  style={{ flexShrink: 1 }}
+                  contentContainerStyle={styles.content}
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="on-drag"
+                  nestedScrollEnabled={true}
+                  showsVerticalScrollIndicator={true}
+                >
                 {/* Title */}
                 <Text style={[styles.sheetTitle, { color: t.accentGold }]}>
                   {isEditing ? 'Edit Quest' : 'New Quest'}
@@ -210,6 +276,43 @@ export function TodoDetailSheet({
                   numberOfLines={3}
                   maxLength={1000}
                 />
+
+                {/* Checklist */}
+                <Text style={[styles.label, { color: t.textMuted }]}>Checklist</Text>
+                <View style={[styles.checklistBox, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}>
+                  {checklist.map((item) => (
+                    <View key={item.key} style={[styles.checklistRow, { borderBottomColor: t.bgPanelBorder }]}>
+                      <AppIcon
+                        name={item.completed ? 'cool:checkbox-checked' : 'cool:checkbox'}
+                        size={16}
+                        color={item.completed ? accentColor : t.textMuted}
+                      />
+                      <TextInput
+                        value={item.title}
+                        onChangeText={(text) => updateChecklistTitle(item.key, text)}
+                        placeholder="Checklist item…"
+                        placeholderTextColor={t.textMuted}
+                        style={[styles.checklistInput, { color: item.completed ? t.textMuted : t.textPrimary }]}
+                        maxLength={120}
+                      />
+                      <TouchableOpacity
+                        onPress={() => removeChecklistRow(item.key)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <AppIcon name="cool:x" size={14} color={t.textMuted} />
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+
+                  <TouchableOpacity onPress={addChecklistRow} style={styles.addChecklistBtn} activeOpacity={0.7}>
+                    <AppIcon name="cool:plus" size={14} color={accentColor} />
+                    <Text style={[styles.addChecklistText, { color: accentColor }]}>Add checklist item</Text>
+                  </TouchableOpacity>
+
+                  <Text style={[styles.checklistHint, { color: t.textMuted }]}>
+                    Tap a quest to open its checklist. Checklist items do not give XP.
+                  </Text>
+                </View>
 
                 {/* Priority */}
                 <Text style={[styles.label, { color: t.textMuted }]}>Priority</Text>
@@ -521,12 +624,13 @@ export function TodoDetailSheet({
                   </TouchableOpacity>
                 </View>
               </ScrollView>
-            </GlassPanel>
-          </Pressable>
-        </Animated.View>
-      </Pressable>
-    </Modal>
-  );
+            </KeyboardAvoidingView>
+          </GlassPanel>
+        </Pressable>
+      </Animated.View>
+    </Pressable>
+  </Modal>
+);
 }
 
 function formatDate(d: Date) {
@@ -629,6 +733,40 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderRadius: RADIUS.lg,
     paddingHorizontal: SPACING[3], paddingVertical: SPACING[3],
     minHeight: 80, textAlignVertical: 'top',
+  },
+  checklistBox: {
+    borderWidth:    1,
+    borderRadius:   RADIUS.lg,
+    paddingHorizontal: SPACING[3],
+    paddingVertical:   SPACING[1],
+  },
+  checklistRow: {
+    flexDirection: 'row',
+    alignItems:    'center',
+    gap:           SPACING[2],
+    paddingVertical: SPACING[2],
+    borderBottomWidth: 1,
+  },
+  checklistInput: {
+    flex:       1,
+    fontFamily: FONTS.body,
+    fontSize:   FONT_SIZE.sm,
+    paddingVertical: 0,
+  },
+  addChecklistBtn: {
+    flexDirection: 'row',
+    alignItems:    'center',
+    gap:           SPACING[1.5],
+    paddingVertical: SPACING[2.5],
+  },
+  addChecklistText: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize:   FONT_SIZE.sm,
+  },
+  checklistHint: {
+    fontFamily: FONTS.body,
+    fontSize:   FONT_SIZE.xs,
+    paddingBottom: SPACING[2],
   },
   priorityRow: { flexDirection: 'row', gap: SPACING[2] },
   priorityChip: {

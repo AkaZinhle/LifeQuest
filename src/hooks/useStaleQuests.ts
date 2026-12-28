@@ -39,6 +39,7 @@ export function useStaleQuests(): UseStaleQuestsReturn {
       // WatermelonDB query: incomplete, not dismissed, no due date, old last_interacted_at
       const results = await collections.todos
         .query(
+          Q.where('parent_todo_id',     ''),   // checklist items are not quests
           Q.where('is_completed',       false),
           Q.where('is_stale_dismissed', false),
           Q.where('due_date',           null),

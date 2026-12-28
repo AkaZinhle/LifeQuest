@@ -17,6 +17,25 @@ jobs:
       - name: Install JS dependencies
         run: npm ci
 
+      - name: Patch expo-dev-menu TargetConditionals
+        run: |
+          node -e '
+            const fs = require("fs");
+            const filePath = "node_modules/expo-dev-menu/ios/DevMenuViewController.swift";
+            if (fs.existsSync(filePath)) {
+              let content = fs.readFileSync(filePath, "utf8");
+              if (content.includes("let isSimulator = TARGET_IPHONE_SIMULATOR > 0")) {
+                content = content.replace("let isSimulator = TARGET_IPHONE_SIMULATOR > 0", "#if targetEnvironment(simulator)\n    let isSimulator = true\n    #else\n    let isSimulator = false\n    #endif");
+                fs.writeFileSync(filePath, content);
+                console.log("Successfully patched DevMenuViewController.swift");
+              } else {
+                console.log("File already patched or target not found");
+              }
+            } else {
+              console.log("DevMenuViewController.swift not found");
+            }
+          '
+
       - name: Generate native iOS project
         run: npx expo prebuild --platform ios --non-interactive
 

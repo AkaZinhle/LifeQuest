@@ -53,6 +53,8 @@ export interface HourLabel {
   minutesMidnight: number;
   topPx:           number;
   label:           string;    // "9:00 AM"
+  /** Draw the horizontal line across the timeline (hour labels only). */
+  showLine:        boolean;
 }
 
 export interface TimelineLayout {
@@ -126,7 +128,7 @@ export function computeTimelineLayout(
 
     // Event itself
     const duration = Math.max(evEnd - evStart, 1);
-    const evHeight = Math.max(duration * pxPerMin, MIN_BLOCK_HEIGHT);
+    const evHeight = computeBlockHeight(duration, pxPerMin);
     segments.push({
       type:       'event',
       startMin:   evStart,
@@ -169,16 +171,47 @@ export function computeTimelineLayout(
     };
   });
 
-  // ── Hour labels ────────────────────────────────────────────────────────────
+  // ── Time labels ────────────────────────────────────────────────────────────
   const hourLabels: HourLabel[] = [];
-  for (let min = 0; min < DAY_END_MIN; min += HOUR_LABEL_INTERVAL) {
-    const topPx = minutesToPx(min, segments, segmentTops);
+
+  const addLabel = (min: number, showLine: boolean) => {
+    if (min < DAY_START_MIN || min > DAY_END_MIN) return;
+    const existing = hourLabels.find((l) => l.minutesMidnight === min);
+    if (existing) {
+      if (showLine) existing.showLine = true;
+      return;
+    }
     hourLabels.push({
       minutesMidnight: min,
-      topPx,
+      topPx: minutesToPx(min, segments, segmentTops),
       label: formatMinutes(min),
+      showLine,
     });
+  };
+
+  // Hour labels, except the ones that fall strictly inside a block.
+  for (let min = 0; min < DAY_END_MIN; min += HOUR_LABEL_INTERVAL) {
+    const isInsideEvent = scheduled.some((ev) => {
+      const evStart = Math.max(ev.startTime, DAY_START_MIN);
+      const evEnd   = Math.min(evStart + ev.durationMinutes, DAY_END_MIN);
+      return min > evStart && min < evEnd;
+    });
+    if (!isInsideEvent) addLabel(min, true);
   }
+
+  // Block start and end labels. Short blocks (< 1 hour) also get minute
+  // labels every 15 minutes so the time inside the block is easy to read.
+  for (const ev of scheduled) {
+    const evStart = Math.max(ev.startTime, DAY_START_MIN);
+    const evEnd   = Math.min(evStart + ev.durationMinutes, DAY_END_MIN);
+    addLabel(evStart, false);
+    addLabel(evEnd, false);
+    if (evEnd - evStart < 60) {
+      for (let m = evStart + 15; m < evEnd; m += 15) addLabel(m, false);
+    }
+  }
+
+  hourLabels.sort((a, b) => a.minutesMidnight - b.minutesMidnight);
 
   // ── Now indicator ──────────────────────────────────────────────────────────
   const nowIndicatorPx = minutesToPx(nowMinutes, segments, segmentTops);
@@ -187,6 +220,24 @@ export function computeTimelineLayout(
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/**
+ * Height in px for a block of the given duration.
+ *
+ * Empty time is drawn at a compressed gap scale. A block never stretches the
+ * timeline more than empty time of the same length:
+ *   - Blocks of 1 hour or less use the gap scale (short blocks still get
+ *     MIN_BLOCK_HEIGHT so they stay tappable).
+ *   - Blocks longer than 1 hour are compressed: each minute after 60 adds
+ *     only 0.3x of the normal height, so they take less space than empty time.
+ */
+export function computeBlockHeight(durationMinutes: number, pxPerMin: number): number {
+  const gapPxPerMin = Math.max(pxPerMin * 0.35, MIN_PX_PER_MIN);
+  const effectiveDuration = durationMinutes > 60
+    ? 60 + (durationMinutes - 60) * 0.3
+    : durationMinutes;
+  return Math.max(effectiveDuration * gapPxPerMin, MIN_BLOCK_HEIGHT);
+}
 
 /**
  * Maps a minutes-from-midnight value to a continuous, smooth px offset given the segment layout.

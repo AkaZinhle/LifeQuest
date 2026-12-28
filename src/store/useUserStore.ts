@@ -47,6 +47,7 @@ export interface UserState {
   loadProfile:         () => Promise<void>;
   setProfilePhoto:     (uri: string | null) => Promise<void>;
   grantXP:             (params: GrantXPParams) => Promise<LevelUpResult>;
+  revokeXP:            (params: GrantXPParams) => Promise<void>;
   spendCoins:          (amount: number, itemName: string) => Promise<boolean>;
   updateProfile:       (fields: Partial<ProfileUpdateFields>) => Promise<void>;
   dismissLevelUp:      () => void;
@@ -203,6 +204,56 @@ export const useUserStore = create<UserState>()(
       });
 
       return { didLevelUp, newLevel, coinsAwarded: coinAmount };
+    },
+
+    // ── revokeXP ────────────────────────────────────────────────────────────
+    // Reverses a grantXP call (e.g. when a completed block is unchecked).
+    // Removes the same XP and coins, and logs a negative ledger entry.
+    revokeXP: async ({ xpAmount, sourceType, sourceId, description }) => {
+      const { profileId, xpTotal, xpCurrentLevel, level, coins } = get();
+      if (!profileId) return;
+
+      const coinAmount = Math.floor(xpAmount * COIN_RATIO[sourceType]);
+      const newXpTotal = Math.max(0, xpTotal - xpAmount);
+      const newCoins   = Math.max(0, coins - coinAmount);
+
+      // Step down a level if the removed XP crosses a level boundary.
+      let newLevel          = level;
+      let newXpCurrentLevel = xpCurrentLevel - xpAmount;
+      while (newXpCurrentLevel < 0 && newLevel > 1) {
+        newLevel--;
+        newXpCurrentLevel += xpRequiredForLevel(newLevel);
+      }
+      if (newXpCurrentLevel < 0) newXpCurrentLevel = 0;
+
+      const xpToNext = xpRequiredForLevel(newLevel);
+
+      await database.write(async () => {
+        const profile = await collections.userProfile.find(profileId);
+        await profile.update((p) => {
+          p.xpTotal        = newXpTotal;
+          p.xpCurrentLevel = newXpCurrentLevel;
+          p.level          = newLevel;
+          p.coins          = newCoins;
+        });
+
+        await collections.xpTransactions.create((tx) => {
+          tx.sourceType  = sourceType;
+          tx.sourceId    = sourceId;
+          tx.xpAmount    = -xpAmount;
+          tx.coinAmount  = -coinAmount;
+          tx.description = description;
+        });
+      });
+
+      set({
+        xpTotal:         newXpTotal,
+        xpCurrentLevel:  newXpCurrentLevel,
+        level:           newLevel,
+        coins:           newCoins,
+        xpToNextLevel:   xpToNext,
+        xpProgressRatio: safeRatio(newXpCurrentLevel, xpToNext),
+      });
     },
 
     // ── spendCoins ──────────────────────────────────────────────────────────

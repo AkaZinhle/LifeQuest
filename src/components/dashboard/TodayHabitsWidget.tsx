@@ -78,6 +78,11 @@ function HabitPill({
               ✓
             </Text>
           )}
+          {!isComplete && !!habit.isQuit && (
+            <Text style={{ fontSize: 10, color: t.accentRed, fontFamily: FONTS.bodyBold }}>
+              ✕
+            </Text>
+          )}
         </View>
 
         {/* Icon + name */}

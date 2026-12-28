@@ -240,10 +240,10 @@ export function TodoListPanel({
   const [newListOpen, setNewListOpen] = useState(false);
 
   return (
-    <View style={[styles.panel, { backgroundColor: t.bgPanel, borderRightColor: t.bgPanelBorder }]}>
+    <View style={[styles.panel, { backgroundColor: t.bgPrimary }]}>
       {/* Header */}
       <View style={styles.panelHeader}>
-        <Text style={[styles.panelTitle, { color: t.accentGold }]}>QUESTS</Text>
+        <Text style={[styles.panelTitle, { color: t.accentGold }]}>QUEST FOLDERS</Text>
         <TouchableOpacity
           onPress={() => setNewListOpen(true)}
           style={[styles.addBtn, { backgroundColor: t.bgCard, borderColor: t.bgPanelBorder }]}
@@ -252,7 +252,7 @@ export function TodoListPanel({
         </TouchableOpacity>
       </View>
 
-      <GoldDivider margin={SPACING[2]} />
+      <GoldDivider margin={SPACING[3]} />
 
       {/* List items */}
       <FlatList
@@ -269,10 +269,10 @@ export function TodoListPanel({
         )}
         ListEmptyComponent={
           <Text style={[styles.emptyText, { color: t.textMuted }]}>
-            No lists yet.{'\n'}Tap + to create one.
+            No folders yet.{'\n'}Tap + to create one.
           </Text>
         }
-        contentContainerStyle={{ paddingBottom: SPACING[4] }}
+        contentContainerStyle={{ padding: SPACING[4], paddingBottom: SPACING[20] }}
         showsVerticalScrollIndicator={false}
       />
 
@@ -288,8 +288,7 @@ export function TodoListPanel({
 // ─── Styles ───────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   panel: {
-    width:          200,
-    borderRightWidth: 1,
+    flex: 1,
     paddingTop:     SPACING[4],
   },
   panelHeader: {

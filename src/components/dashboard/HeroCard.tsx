@@ -2,10 +2,7 @@ import React from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet, Image,
 } from 'react-native';
-import Animated, {
-  useSharedValue, useAnimatedStyle, withSpring,
-  FadeIn,
-} from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../store/useThemeStore';
 import { useUserStore } from '../../store/useUserStore';
@@ -34,11 +31,6 @@ export function HeroCard({ onAvatarPress }: HeroCardProps) {
   const hour     = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
-  const avatarScale = useSharedValue(1);
-  const handleAvatarPressIn  = () => { avatarScale.value = withSpring(0.95, { damping: 12 }); };
-  const handleAvatarPressOut = () => { avatarScale.value = withSpring(1.0,  { damping: 10 }); };
-  const avatarStyle = useAnimatedStyle(() => ({ transform: [{ scale: avatarScale.value }] }));
-
   return (
     <Animated.View entering={FadeIn.duration(300)} style={styles.card}>
       {/* Gradient background accent */}
@@ -62,6 +54,8 @@ export function HeroCard({ onAvatarPress }: HeroCardProps) {
         pointerEvents="none"
       />
 
+      {/* The whole top section opens the profile. */}
+      <TouchableOpacity onPress={onAvatarPress} activeOpacity={0.85}>
       <View style={styles.cardInner}>
         {/* Left: text info */}
         <View style={styles.heroInfo}>
@@ -105,12 +99,8 @@ export function HeroCard({ onAvatarPress }: HeroCardProps) {
         </View>
 
         {/* Right: Profile Picture Frame */}
-        <Animated.View style={avatarStyle}>
-          <TouchableOpacity
-            onPressIn={handleAvatarPressIn}
-            onPressOut={handleAvatarPressOut}
-            onPress={onAvatarPress}
-            activeOpacity={0.9}
+        <View>
+          <View
             style={[
               styles.profileFrame,
               {
@@ -136,13 +126,14 @@ export function HeroCard({ onAvatarPress }: HeroCardProps) {
               </LinearGradient>
             )}
 
-            {/* Camera / Edit Badge */}
+            {/* Profile chevron badge */}
             <View style={[styles.photoBadge, { backgroundColor: rank.color }]}>
-              <AppIcon name="cool:camera" size={10} color="#1A1628" />
+              <AppIcon name="cool:chevron-right" size={12} color="#1A1628" />
             </View>
-          </TouchableOpacity>
-        </Animated.View>
+          </View>
+        </View>
       </View>
+      </TouchableOpacity>
     </Animated.View>
   );
 }

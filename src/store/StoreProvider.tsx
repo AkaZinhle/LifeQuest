@@ -3,6 +3,7 @@ import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { useUserStore } from './useUserStore';
 import { useThemeStore } from './useThemeStore';
 import { useAvatarStore } from './useAvatarStore';
+import { requestPermissions } from '../services/notifications';
 
 interface StoreProviderProps {
   children: React.ReactNode;
@@ -19,6 +20,7 @@ interface StoreProviderProps {
  *  1. Theme (synchronous — already rehydrated from AsyncStorage by Zustand persist)
  *  2. UserProfile (creates singleton row on first launch)
  *  3. AvatarConfig (creates singleton row on first launch)
+ *  4. Notification Permissions
  *
  * Usage:
  *   <StoreProvider>
@@ -40,6 +42,7 @@ export function StoreProvider({ children }: StoreProviderProps) {
         await Promise.all([
           loadProfile(),
           loadAvatar(),
+          requestPermissions(),
         ]);
       } catch (err) {
         console.error('[StoreProvider] Boot error:', err);

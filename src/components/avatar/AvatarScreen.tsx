@@ -8,6 +8,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../store/useThemeStore';
 import { useUserStore } from '../../store/useUserStore';
+import { useUserStats, formatStatDuration } from '../../hooks/useUserStats';
 import { AppIcon, GlassPanel, GoldDivider, XPBar, CoinBadge, DiamondIcon } from '../ui';
 import { rankForLevel } from '../../constants/xpTable';
 import {
@@ -15,7 +16,52 @@ import {
   LETTER_SPACING, SHADOW,
 } from '../../constants/theme';
 
-export function AvatarScreen() {
+// ─── Props ────────────────────────────────────────────────────────────────────
+interface AvatarScreenProps {
+  /** Opens the Reward Store from the profile summary. */
+  onOpenShop?: () => void;
+}
+
+// ─── Small stat tile ──────────────────────────────────────────────────────────
+function StatTile({
+  icon, value, label, sub, color, wide = false,
+}: {
+  icon:  string;
+  value: string;
+  label: string;
+  sub?:  string;
+  color: string;
+  wide?: boolean;
+}) {
+  const t = useTheme();
+  return (
+    <GlassPanel
+      style={[styles.summaryCard, wide && styles.summaryCardWide]}
+      padding={SPACING[3]}
+    >
+      <View style={styles.summaryTop}>
+        <View style={[styles.summaryIcon, { backgroundColor: `${color}22` }]}>
+          <AppIcon name={icon} size={14} color={color} />
+        </View>
+        <Text
+          style={[styles.summaryValue, { color: wide ? t.textPrimary : color }]}
+          numberOfLines={1}
+        >
+          {value}
+        </Text>
+      </View>
+      <Text style={[styles.summaryLabel, { color: t.textMuted }]}>{label}</Text>
+      {sub ? (
+        <Text style={[styles.summarySub, { color: t.textSecondary }]} numberOfLines={1}>
+          {sub}
+        </Text>
+      ) : null}
+    </GlassPanel>
+  );
+}
+
+// ─── Screen ───────────────────────────────────────────────────────────────────
+export function AvatarScreen({ onOpenShop }: AvatarScreenProps) {
   const t               = useTheme();
   const level           = useUserStore((s) => s.level);
   const xpTotal         = useUserStore((s) => s.xpTotal);
@@ -25,7 +71,8 @@ export function AvatarScreen() {
   const updateProfile   = useUserStore((s) => s.updateProfile);
   const setProfilePhoto = useUserStore((s) => s.setProfilePhoto);
 
-  const rank = rankForLevel(level);
+  const stats = useUserStats();
+  const rank  = rankForLevel(level);
 
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameInput,     setNameInput]     = useState(displayName);
@@ -79,18 +126,50 @@ export function AvatarScreen() {
     setIsEditingName(false);
   };
 
+  const incompleteSub = stats.incompleteQuests > 0
+    ? `${stats.incompleteQuests} still open`
+    : 'All done';
+  const questRate = stats.totalQuests > 0
+    ? Math.round((stats.questsCompleted / stats.totalQuests) * 100)
+    : 0;
+  const longestIncompleteSub = stats.longestIncompleteDays === null
+    ? 'No open quests'
+    : stats.longestIncompleteDays <= 0
+      ? 'Started today'
+      : `${stats.longestIncompleteDays} day${stats.longestIncompleteDays === 1 ? '' : 's'} open`;
+
   return (
     <View style={[styles.root, { backgroundColor: t.bgPrimary }]}>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
+        {/* ── Reward Store button (top) ─────────────────────────────────── */}
+        {onOpenShop && (
+          <TouchableOpacity
+            onPress={onOpenShop}
+            activeOpacity={0.85}
+            style={[styles.storeBtn, { borderColor: t.accentGold, backgroundColor: `${t.accentGold}14` }]}
+          >
+            <View style={[styles.storeIcon, { backgroundColor: `${t.accentGold}22` }]}>
+              <AppIcon name="cool:gift" size={18} color={t.accentGold} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.storeTitle, { color: t.accentGold }]}>Reward Store</Text>
+              <Text style={[styles.storeSub, { color: t.textMuted }]}>
+                Edit rewards, set costs and spend your coins
+              </Text>
+            </View>
+            <AppIcon name="cool:chevron-right" size={16} color={t.accentGold} />
+          </TouchableOpacity>
+        )}
+
         {/* ── Profile Picture & Name Section ───────────────────────────── */}
         <Animated.View entering={FadeIn.duration(300)} style={styles.avatarSection}>
           {/* Glow orb */}
           <View style={[styles.glowOrb, { backgroundColor: rank.color }]} />
 
-          {/* Profile Picture Frame */}
+          {/* Profile Picture Frame — tap to change the photo */}
           <TouchableOpacity
             onPress={handlePickPhoto}
             style={[
@@ -167,7 +246,7 @@ export function AvatarScreen() {
 
         <GoldDivider animated margin={SPACING[3]} />
 
-        {/* ── Stat cards ───────────────────────────────────────────────── */}
+        {/* ── Top stat cards ───────────────────────────────────────────── */}
         <View style={styles.statsGrid}>
           {/* Level */}
           <GlassPanel style={styles.statCard} padding={SPACING[3]}>
@@ -197,22 +276,67 @@ export function AvatarScreen() {
           <XPBar />
         </GlassPanel>
 
-        {/* Photo Hint */}
-        <TouchableOpacity
-          onPress={handlePickPhoto}
-          style={[styles.actionBox, { borderColor: t.bgPanelBorder, backgroundColor: t.bgCard }]}
-        >
-          <AppIcon name="cool:camera" size={18} color={t.accentGold} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.actionBoxTitle, { color: t.textPrimary }]}>
-              Change Profile Picture
-            </Text>
-            <Text style={[styles.actionBoxSub, { color: t.textMuted }]}>
-              Tap to choose a custom photo from your device
-            </Text>
-          </View>
-          <Text style={{ color: t.accentGold, fontSize: 18 }}>›</Text>
-        </TouchableOpacity>
+        {/* ── User Summary ─────────────────────────────────────────────── */}
+        <View style={styles.sectionHeader}>
+          <DiamondIcon size="sm" color={t.accentGold}>
+            <AppIcon name="cool:sparkles" size={10} color={t.accentGold} />
+          </DiamondIcon>
+          <Text style={[styles.sectionTitle, { color: t.accentGold }]}>Summary</Text>
+          <View style={[styles.sectionLine, { backgroundColor: t.bgPanelBorder }]} />
+        </View>
+
+        <View style={styles.summaryGrid}>
+          <StatTile
+            icon="cool:sword"
+            value={String(stats.questsCompleted)}
+            label="Quests completed"
+            sub={`${questRate}% of all quests`}
+            color={t.accentGold}
+          />
+          <StatTile
+            icon="cool:clipboard-list"
+            value={String(stats.totalQuests)}
+            label="Number of quests"
+            sub={incompleteSub}
+            color={t.interactive}
+          />
+          <StatTile
+            icon="cool:flame"
+            value={String(stats.habitCompletions)}
+            label="Habit completions"
+            sub="All-time check-ins"
+            color={t.accentGreen}
+          />
+          <StatTile
+            icon="cool:trophy"
+            value={`${stats.longestStreak} days`}
+            label="Longest streak"
+            sub="Best habit streak"
+            color={t.accentGold}
+          />
+          <StatTile
+            icon="cool:flame"
+            value={`${stats.longestOngoingStreak} days`}
+            label="Longest ongoing streak"
+            sub="Running right now"
+            color={t.accentRed}
+          />
+          <StatTile
+            icon="cool:clock"
+            value={formatStatDuration(stats.avgQuestCompletionMs)}
+            label="Avg quest time"
+            sub="Create to complete"
+            color={t.interactive}
+          />
+          <StatTile
+            icon="cool:calendar"
+            value={stats.longestIncompleteTitle ?? 'None'}
+            label="Longest incomplete quest"
+            sub={longestIncompleteSub}
+            color={t.accentRed}
+            wide
+          />
+        </View>
 
         <View style={{ height: SPACING[12] }} />
       </ScrollView>
@@ -225,7 +349,36 @@ const styles = StyleSheet.create({
   root:    { flex: 1 },
   content: { padding: SPACING[4], alignItems: 'center' },
 
-  avatarSection: { alignItems: 'center', paddingTop: SPACING[4], gap: SPACING[2.5], width: '100%' },
+  // Reward Store button
+  storeBtn: {
+    flexDirection:     'row',
+    alignItems:        'center',
+    gap:               SPACING[3],
+    width:             '100%',
+    borderWidth:       1,
+    borderRadius:      RADIUS.xl,
+    paddingHorizontal: SPACING[3],
+    paddingVertical:   SPACING[3],
+    marginBottom:      SPACING[4],
+  },
+  storeIcon: {
+    width:          38,
+    height:         38,
+    borderRadius:   RADIUS.lg,
+    alignItems:     'center',
+    justifyContent: 'center',
+  },
+  storeTitle: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize:   FONT_SIZE.base,
+  },
+  storeSub: {
+    fontFamily: FONTS.body,
+    fontSize:   FONT_SIZE.xs,
+    marginTop:  1,
+  },
+
+  avatarSection: { alignItems: 'center', paddingTop: SPACING[1], gap: SPACING[2.5], width: '100%' },
   glowOrb: {
     position:     'absolute',
     top:          0,
@@ -336,22 +489,63 @@ const styles = StyleSheet.create({
 
   xpPanel: { width: '100%', marginBottom: SPACING[3] },
 
-  actionBox: {
-    flexDirection:     'row',
-    alignItems:        'center',
-    gap:               SPACING[3],
-    width:             '100%',
-    padding:           SPACING[4],
-    borderRadius:      RADIUS.xl,
-    borderWidth:       1,
+  // Summary
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems:    'center',
+    gap:           SPACING[2],
+    width:         '100%',
+    marginBottom:  SPACING[2],
+    marginTop:     SPACING[1],
   },
-  actionBoxTitle: {
+  sectionTitle: {
+    fontFamily:    FONTS.bodySemiBold,
+    fontSize:      FONT_SIZE.xs,
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+  },
+  sectionLine: {
+    flex:   1,
+    height: 1,
+  },
+  summaryGrid: {
+    flexDirection: 'row',
+    flexWrap:      'wrap',
+    gap:           SPACING[2],
+    width:         '100%',
+    marginBottom:  SPACING[3],
+  },
+  summaryCard: {
+    width: '48%',
+  },
+  summaryCardWide: {
+    width: '100%',
+  },
+  summaryTop: {
+    flexDirection: 'row',
+    alignItems:    'center',
+    gap:           SPACING[2],
+  },
+  summaryIcon: {
+    width:          26,
+    height:         26,
+    borderRadius:   RADIUS.sm,
+    alignItems:     'center',
+    justifyContent: 'center',
+  },
+  summaryValue: {
+    flex:       1,
+    fontFamily: FONTS.monoBold,
+    fontSize:   FONT_SIZE.md,
+  },
+  summaryLabel: {
     fontFamily: FONTS.bodySemiBold,
-    fontSize:   FONT_SIZE.base,
-  },
-  actionBoxSub: {
-    fontFamily: FONTS.body,
     fontSize:   FONT_SIZE.xs,
+    marginTop:  SPACING[1.5],
+  },
+  summarySub: {
+    fontFamily: FONTS.body,
+    fontSize:   10,
     marginTop:  1,
   },
 });

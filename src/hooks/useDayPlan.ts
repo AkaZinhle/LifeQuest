@@ -29,6 +29,9 @@ export interface UpdateEventParams {
   eventDate?:      string;
 }
 
+// Flat XP reward for completing a day plan block.
+const DAY_PLAN_XP = 20;
+
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 interface UseDayPlanReturn {
   scheduledEvents: DayPlanEvent[];
@@ -58,6 +61,7 @@ export function useDayPlan(): UseDayPlanReturn {
   const [loading, setLoading] = useState(true);
 
   const grantXP    = useUserStore((s) => s.grantXP);
+  const revokeXP   = useUserStore((s) => s.revokeXP);
   const activeDate = useDayPlanStore((s) => s.activeDate);
 
   // ── Reactive query for the active date ────────────────────────────────────
@@ -68,7 +72,12 @@ export function useDayPlan(): UseDayPlanReturn {
         Q.where('event_date', activeDate),
         Q.sortBy('start_time', Q.asc),
       )
-      .observe()
+      // Re-emit when any displayed column changes (e.g. is_completed toggled).
+      // Plain observe() only fires when records enter or leave the query result.
+      .observeWithColumns([
+        'title', 'icon', 'color_hex', 'event_date',
+        'start_time', 'duration_minutes', 'is_completed', 'todo_id',
+      ])
       .subscribe((results) => {
         setEvents(results);
         setLoading(false);
@@ -186,18 +195,17 @@ export function useDayPlan(): UseDayPlanReturn {
             .fetch();
           const completedDates = completedLogs.map((l) => l.logDate);
           await habit.recalculateStreaks(completedDates);
-        } catch {
-          // Habit might have been deleted
+
+          // Force state update for the habit store
+          useHabitStore.getState().markCompleted(habitId);
+          useHabitStore.getState().setTodayValue(habitId, habit.targetValue);
+        } catch (e) {
+          console.error('[DayPlan] Habit completion failed:', e);
         }
       }
     });
 
-    if (ev.todoId?.startsWith('habit:')) {
-      const habitId = ev.todoId.replace('habit:', '');
-      useHabitStore.getState().markCompleted(habitId);
-    }
-
-    const xpAmount = 20;  // Day plan events give a flat XP reward
+    const xpAmount = DAY_PLAN_XP;
     await grantXP({
       xpAmount,
       sourceType:  'dayplan',
@@ -210,6 +218,7 @@ export function useDayPlan(): UseDayPlanReturn {
 
   const uncompleteEvent = useCallback(async (id: string) => {
     const ev = await collections.dayPlanEvents.find(id);
+    const wasCompleted = ev.isCompleted;
 
     await database.write(async () => {
       await ev.update((e) => { e.isCompleted = false; });
@@ -265,7 +274,17 @@ export function useDayPlan(): UseDayPlanReturn {
       const habitId = ev.todoId.replace('habit:', '');
       useHabitStore.getState().unmarkCompleted(habitId);
     }
-  }, []);
+
+    // Remove the XP and coins that completing this block awarded.
+    if (wasCompleted) {
+      await revokeXP({
+        xpAmount:    DAY_PLAN_XP,
+        sourceType:  'dayplan',
+        sourceId:    id,
+        description: `Uncompleted plan block: ${ev.title}`,
+      });
+    }
+  }, [revokeXP]);
 
   const scheduleEvent = useCallback(async (id: string, startTime: number) => {
     await database.write(async () => {

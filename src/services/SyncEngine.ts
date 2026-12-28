@@ -27,6 +27,29 @@ const SYNC_TABLES = [
 let isSyncing = false;
 let lastSyncAt: number | null = null;
 
+// ─── Helper: Smart Text Merge (Zero Data Loss) ──────────────────────────────
+/**
+ * Merges two conflicting text bodies without losing data.
+ * - If one text contains the other, returns the longer one.
+ * - If both diverged independently, combines them cleanly with a divider 
+ *   so no typed thoughts are ever silently overwritten.
+ */
+function mergeText(local: string, remote: string): string {
+  const l = (local || '').trim();
+  const r = (remote || '').trim();
+
+  if (!l) return r;
+  if (!r) return l;
+  if (l === r) return l;
+
+  // Superset check
+  if (l.includes(r)) return l;
+  if (r.includes(l)) return r;
+
+  // Divergent edits: append both cleanly with a divider to prevent data loss
+  return `${l}\n\n[Merged Conflict]\n${r}`;
+}
+
 // ─── Pull: fetch remote changes since lastPulledAt ────────────────────────────
 /**
  * For each table, we query Supabase for rows where:
@@ -204,15 +227,34 @@ export async function syncDatabase(
       },
 
       /**
-       * Conflict resolution strategy: last-write-wins (LWW).
-       *
-       * WatermelonDB compares the local updated_at with the remote updated_at.
-       * The more recently written record wins. For v1 this is sufficient;
-       * v2 can upgrade to field-level CRDT merge for collaborative features.
+       * Conflict resolution strategy: Smart Merge with LWW fallback.
+       * 
+       * Instead of simple Last-Write-Wins (which overwrites the entire record), 
+       * we perform a field-level merge for specific types like diary text.
        */
       conflictResolver: (table, local, remote) => {
-        const localTs  = (local  as any).updated_at ?? 0;
-        const remoteTs = (remote as any).updated_at ?? 0;
+        const localObj  = local  as any;
+        const remoteObj = remote as any;
+        
+        // 1. If it's a diary entry, try to merge the body text
+        if (table === 'diary_entries') {
+          return {
+            ...remoteObj, // Start with remote as baseline
+            ...localObj,  // Apply local fields
+            // Smart merge the bodyJson (text) specifically
+            bodyJson: mergeText(localObj.bodyJson, remoteObj.bodyJson),
+            // Take the longer title if they differ
+            title: (localObj.title?.length ?? 0) >= (remoteObj.title?.length ?? 0) 
+              ? localObj.title 
+              : remoteObj.title,
+            // Always keep the most recent update timestamp
+            updated_at: Math.max(localObj.updated_at ?? 0, remoteObj.updated_at ?? 0)
+          };
+        }
+
+        // 2. Default Fallback: Last-Write-Wins (LWW)
+        const localTs  = localObj.updated_at ?? 0;
+        const remoteTs = remoteObj.updated_at ?? 0;
         return localTs >= remoteTs ? local : remote;
       },
 
