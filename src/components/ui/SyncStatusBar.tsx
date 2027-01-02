@@ -1,17 +1,18 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Animated, {
   useSharedValue, useAnimatedStyle,
   withRepeat, withTiming, withSequence,
   FadeIn, FadeOut,
 } from 'react-native-reanimated';
-import { useTheme } from '../../store/useThemeStore';
+import { useTheme, useQuestTheme, type QuestPalette } from '../../store/useThemeStore';
 import { useSync, syncStageLabel, formatLastSyncAt } from '../../hooks/useSync';
 import { FONTS, FONT_SIZE, SPACING, RADIUS, DURATION } from '../../constants/theme';
 
 // ─── Pulsing dot indicator ─────────────────────────────────────────────────────
 function SyncDot({ syncing, error }: { syncing: boolean; error: boolean }) {
   const t       = useTheme();
+  const styles  = useStyles();
   const opacity = useSharedValue(1);
 
   useEffect(() => {
@@ -54,6 +55,7 @@ interface SyncStatusBarProps {
 // ─── Component ────────────────────────────────────────────────────────────────
 export function SyncStatusBar({ expanded = false, style }: SyncStatusBarProps) {
   const t = useTheme();
+  const styles = useStyles();
   const {
     stage, isSyncing, lastSyncAt,
     errorMessage, syncAvailable, triggerSync,
@@ -130,22 +132,18 @@ export function SyncStatusBar({ expanded = false, style }: SyncStatusBarProps) {
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
-const styles = StyleSheet.create({
+const useStyles = () => {
+  const q = useQuestTheme();
+  return useMemo(() => makeStyles(q), [q]);
+};
+
+const makeStyles = (q: QuestPalette) => StyleSheet.create({
   dot: {
     width:        7,
     height:       7,
     borderRadius: RADIUS.full,
   },
   chip: {
-<<<<<<< Updated upstream
-    flexDirection:    'row',
-    alignItems:       'center',
-    gap:              SPACING[1],
-    borderWidth:      1,
-    borderRadius:     RADIUS.full,
-    paddingHorizontal: SPACING[2],
-    paddingVertical:  3,
-=======
     flexDirection:     'row',
     alignItems:        'center',
     justifyContent:    'center',
@@ -160,18 +158,12 @@ const styles = StyleSheet.create({
     shadowOpacity:     0.5,
     shadowRadius:      9,
     elevation:         5,
->>>>>>> Stashed changes
   },
   label: {
     fontFamily: FONTS.body,
     fontSize:   FONT_SIZE.xs,
   },
   expandedWrap: {
-<<<<<<< Updated upstream
-    borderWidth:   1,
-    borderRadius:  RADIUS.lg,
-    padding:       SPACING[4],
-=======
     borderRadius:    q.chronicle ? 6 : 22,
     backgroundColor: q.glassFill,
     padding:         SPACING[4],
@@ -180,7 +172,6 @@ const styles = StyleSheet.create({
     shadowOpacity:   0.5,
     shadowRadius:    12,
     elevation:       6,
->>>>>>> Stashed changes
   },
   expandedRow: {
     flexDirection: 'row',
@@ -197,13 +188,8 @@ const styles = StyleSheet.create({
     marginTop:  2,
   },
   syncBtn: {
-<<<<<<< Updated upstream
-    borderWidth:      1,
-    borderRadius:     RADIUS.full,
-=======
     borderRadius:      q.chronicle ? 3 : RADIUS.full,
     backgroundColor:   q.gold,
->>>>>>> Stashed changes
     paddingHorizontal: SPACING[3],
     paddingVertical:  SPACING[1],
   },

@@ -68,11 +68,7 @@ function PackageCard({
           {/* Best value badge (annual only) */}
           {pkg.savingLabel ? (
             <View style={[styles.savingBadge, { backgroundColor: t.accentGold }]}>
-<<<<<<< Updated upstream
-              <Text style={[styles.savingText, { color: '#1A1628' }]}>{pkg.savingLabel}</Text>
-=======
               <Text style={[styles.savingText, { color: t.textOnAccent }]}>{pkg.savingLabel}</Text>
->>>>>>> Stashed changes
             </View>
           ) : null}
 

@@ -225,11 +225,7 @@ export function ShopItemFormSheet({
                       { backgroundColor: t.accentGold, opacity: (name.trim() && finalCost > 0) ? 1 : 0.4 },
                     ]}
                   >
-<<<<<<< Updated upstream
-                    <Text style={[styles.btnText, { color: '#1A1628' }]}>
-=======
                     <Text style={[styles.btnText, { color: t.textOnAccent }]}>
->>>>>>> Stashed changes
                       {isEditing ? 'Confirm' : 'Add Reward'}
                     </Text>
                   </TouchableOpacity>

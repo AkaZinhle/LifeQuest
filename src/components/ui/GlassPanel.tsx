@@ -13,13 +13,8 @@ import Animated, {
   useSharedValue,
   runOnJS,
 } from 'react-native-reanimated';
-<<<<<<< Updated upstream
-import { useTheme } from '../../store/useThemeStore';
-import { PANEL, RADIUS, SHADOW, DURATION } from '../../constants/theme';
-=======
 import { useTheme, useUiStyle } from '../../store/useThemeStore';
 import { PANEL, RADIUS, DURATION } from '../../constants/theme';
->>>>>>> Stashed changes
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 interface GlassPanelProps {
@@ -77,18 +72,6 @@ export function GlassPanel({
   const borderColor = accentBorder ? t.accentGold : t.bgPanelBorder;
   const resolvedPadding = padding === false ? 0 : (padding ?? PANEL.padding);
 
-<<<<<<< Updated upstream
-  const containerStyle: ViewStyle = {
-    borderRadius:  radius,
-    borderWidth:   PANEL.borderWidth,
-    borderColor,
-    overflow:      'hidden',
-    ...SHADOW[shadow] as ViewStyle,
-  };
-
-  const contentStyle: ViewStyle = {
-    padding: resolvedPadding,
-=======
   const shadowStyle: ViewStyle = shadow === 'none'
     ? {}
     : {
@@ -112,7 +95,6 @@ export function GlassPanel({
     backgroundColor: t.bgCard,
     overflow:        'hidden',
     padding:         resolvedPadding,
->>>>>>> Stashed changes
   };
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -120,29 +102,31 @@ export function GlassPanel({
     return (
       <Animated.View
         testID={testID}
-        style={[containerStyle, { backgroundColor: t.bgPanel }, animStyle, style]}
+        style={[outerStyle, animStyle, style]}
       >
-        <View style={contentStyle}>{children}</View>
+        <View style={[faceStyle, { backgroundColor: t.bgPanel }]}>{children}</View>
       </Animated.View>
     );
   }
 
   return (
-    <Animated.View testID={testID} style={[containerStyle, animStyle, style]}>
-      <BlurView
-        intensity={PANEL.blurIntensity}
-        tint={PANEL.blurTint}
-        style={[StyleSheet.absoluteFillObject, { borderRadius: radius }]}
-      />
-      {/* Colour overlay on top of the blur */}
-      <View
-        style={[
-          StyleSheet.absoluteFillObject,
-          { backgroundColor: t.bgPanel, borderRadius: radius },
-        ]}
-      />
-      {/* Content */}
-      <View style={contentStyle}>{children}</View>
+    <Animated.View testID={testID} style={[outerStyle, animStyle, style]}>
+      <View style={[faceStyle, { backgroundColor: 'transparent' }]}>
+        <BlurView
+          intensity={PANEL.blurIntensity}
+          tint={PANEL.blurTint}
+          style={[StyleSheet.absoluteFillObject, { borderRadius: resolvedRadius }]}
+        />
+        {/* Colour overlay on top of the blur */}
+        <View
+          style={[
+            StyleSheet.absoluteFillObject,
+            { backgroundColor: t.bgPanel, borderRadius: resolvedRadius },
+          ]}
+        />
+        {/* Content */}
+        {children}
+      </View>
     </Animated.View>
   );
 }

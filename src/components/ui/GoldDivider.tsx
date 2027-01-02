@@ -29,13 +29,8 @@ export function GoldDivider({
   style,
 }: GoldDividerProps) {
   const t            = useTheme();
-<<<<<<< Updated upstream
-  const lineColor    = color ?? t.accentGoldDim;
-  const ornamentColor = color ?? t.accentGold;
-=======
   const chronicle    = useUiStyle() === 'chronicle';
   const lineColor    = color ?? (chronicle ? t.accentGoldDim : t.bgPanelBorder);
->>>>>>> Stashed changes
 
   // ── Line grow animation ────────────────────────────────────────────────────
   const lineScale = useSharedValue(animated ? 0 : 1);
@@ -49,21 +44,6 @@ export function GoldDivider({
     transform: [{ scaleX: lineScale.value }],
   }));
 
-<<<<<<< Updated upstream
-  // ── Diamond ornament: a tiny rotated square ────────────────────────────────
-  const Diamond = () => (
-    <View
-      style={{
-        width:           7,
-        height:          7,
-        backgroundColor: ornamentColor,
-        transform:       [{ rotate: '45deg' }],
-        marginHorizontal: SPACING[2],
-        opacity:         0.9,
-      }}
-    />
-  );
-=======
   // Chronicle: line - gold diamond - line, like the game menu dividers.
   // Neumorphism: a single soft line, no ornament.
   if (chronicle && ornament) {
@@ -75,14 +55,9 @@ export function GoldDivider({
       </View>
     );
   }
->>>>>>> Stashed changes
 
   return (
     <View style={[{ marginVertical: margin }, styles.row, style]}>
-      <Animated.View
-        style={[styles.line, { backgroundColor: lineColor }, lineAnimStyle]}
-      />
-      {ornament && <Diamond />}
       <Animated.View
         style={[styles.line, { backgroundColor: lineColor }, lineAnimStyle]}
       />

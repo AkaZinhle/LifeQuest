@@ -2,8 +2,6 @@ import React, { useState, useCallback } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { View, Text } from 'react-native';
-<<<<<<< Updated upstream
-=======
 import { useFonts } from 'expo-font';
 import {
   Inter_400Regular,
@@ -16,7 +14,6 @@ import {
   Cinzel_600SemiBold,
   Cinzel_700Bold,
 } from '@expo-google-fonts/cinzel';
->>>>>>> Stashed changes
 
 // Stores
 import { StoreProvider } from '../src/store/StoreProvider';
@@ -41,21 +38,22 @@ import { AvatarScreen }    from '../src/components/avatar/AvatarScreen';
 import { RewardShopScreen } from '../src/components/shop/RewardShopScreen';
 import { XPHistoryScreen } from '../src/components/gamification/XPHistoryScreen';
 import { PaywallScreen }   from '../src/components/paywall/PaywallScreen';
+import { SettingsScreen }  from '../src/components/settings/SettingsScreen';
 
 // ─── Nav item definitions ─────────────────────────────────────────────────────
 const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Home',     icon: <AppIcon name="cool:house" size={18} color="#F4C542" /> },
-  { id: 'todos',     label: 'Quests',   icon: <AppIcon name="cool:sword" size={18} color="#9B79F0" /> },
-  { id: 'habits',    label: 'Habits',   icon: <AppIcon name="cool:flame" size={18} color="#72D97A" /> },
-  { id: 'dayplan',   label: 'Day Plan', icon: <AppIcon name="cool:calendar" size={18} color="#F4C542" /> },
-  { id: 'diary',     label: 'Diary',    icon: <AppIcon name="cool:notebook" size={18} color="#9B79F0" /> },
+  { id: 'dashboard', label: 'Home',     iconName: 'cool:house',    icon: <AppIcon name="cool:house" size={18} color="#F4C542" /> },
+  { id: 'todos',     label: 'Quests',   iconName: 'cool:sword',    icon: <AppIcon name="cool:sword" size={18} color="#9B79F0" /> },
+  { id: 'habits',    label: 'Habits',   iconName: 'cool:flame',    icon: <AppIcon name="cool:flame" size={18} color="#72D97A" /> },
+  { id: 'dayplan',   label: 'Day Plan', iconName: 'cool:calendar', icon: <AppIcon name="cool:calendar" size={18} color="#F4C542" /> },
+  { id: 'diary',     label: 'Diary',    iconName: 'cool:notebook', icon: <AppIcon name="cool:notebook" size={18} color="#9B79F0" /> },
 ];
 
 // ─── Screen router ────────────────────────────────────────────────────────────
 type ScreenId =
   | 'dashboard' | 'todos'   | 'habits' | 'dayplan'
   | 'calendar'  | 'diary'   | 'avatar' | 'shop'
-  | 'xphistory' | 'paywall';
+  | 'xphistory' | 'paywall' | 'settings';
 
 function AppContent() {
   const defaultLanding    = useUserStore((s) => s.defaultLanding);
@@ -68,7 +66,7 @@ function AppContent() {
   }, []);
 
   // Screens not in bottom nav (push-style)
-  const isOverlay = ['avatar', 'shop', 'xphistory', 'paywall', 'calendar'].includes(screen);
+  const isOverlay = ['avatar', 'shop', 'xphistory', 'paywall', 'calendar', 'settings'].includes(screen);
 
   const renderScreen = () => {
     switch (screen) {
@@ -81,6 +79,7 @@ function AppContent() {
       case 'avatar':    return <AvatarScreen onOpenShop={() => setScreen('shop')} />;
       case 'shop':      return <RewardShopScreen onBack={() => setScreen('avatar')} />;
       case 'xphistory': return <XPHistoryScreen />;
+      case 'settings':  return <SettingsScreen onNavigate={navigate} />;
       case 'paywall':
         return (
           <PaywallScreen
@@ -103,6 +102,7 @@ function AppContent() {
     avatar:    'Profile',
     shop:      'Reward Shop',
     xphistory: 'XP History',
+    settings:  'Settings',
   };
 
   return (
@@ -112,6 +112,8 @@ function AppContent() {
       onNavPress={(id) => setScreen(id as ScreenId)}
       headerTitle={SCREEN_TITLES[screen]}
       headerRight={<SyncStatusBar />}
+      onSettingsPress={() => setScreen((s) => (s === 'settings' ? 'dashboard' : 'settings'))}
+      settingsActive={screen === 'settings'}
     >
       {renderScreen()}
     </AppShell>
@@ -153,8 +155,6 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode; Fallbac
 }
 
 export default function App() {
-<<<<<<< Updated upstream
-=======
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -168,8 +168,6 @@ export default function App() {
   if (!fontsLoaded && !fontError) {
     return <View style={{ flex: 1, backgroundColor: '#ECEDF1' }} />;
   }
-
->>>>>>> Stashed changes
   return (
     <ErrorBoundary Fallback={RootErrorFallback}>
       <GestureHandlerRootView style={{ flex: 1 }}>

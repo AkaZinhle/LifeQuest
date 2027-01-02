@@ -216,11 +216,7 @@ export function StaleQuestsModal({
                     onPress={handleConfirm}
                     style={[styles.btnConfirm, { backgroundColor: t.accentGold }]}
                   >
-<<<<<<< Updated upstream
-                    <Text style={[styles.btnText, { color: '#1A1628' }]}>Apply</Text>
-=======
                     <Text style={[styles.btnText, { color: t.textOnAccent }]}>Apply</Text>
->>>>>>> Stashed changes
                   </TouchableOpacity>
                 </View>
               </View>

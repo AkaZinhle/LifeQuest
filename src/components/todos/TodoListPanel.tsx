@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import {
   View, Text, TouchableOpacity, FlatList,
   TextInput, Modal, StyleSheet, Pressable,
@@ -9,7 +9,7 @@ import Animated, {
   withSpring, withTiming, FadeIn, FadeOut,
   Layout,
 } from 'react-native-reanimated';
-import { useTheme } from '../../store/useThemeStore';
+import { useTheme, useQuestTheme, type QuestPalette } from '../../store/useThemeStore';
 import { AppIcon, GlassPanel, DiamondIcon, GoldDivider, IconPicker, SwipeToDelete } from '../ui';
 import type TodoList from '../../db/models/TodoList';
 import type { CreateListParams } from '../../hooks/useTodos';
@@ -48,6 +48,7 @@ function NewListModal({
   onCreate: (params: CreateListParams) => void;
 }) {
   const t = useTheme();
+  const styles = useStyles();
   const [name, setName]   = useState('');
   const [color, setColor] = useState(LIST_COLORS[0]);
   const [icon, setIcon]   = useState('cool:clipboard-list');
@@ -144,6 +145,7 @@ function ListRow({
   completion?: { done: number; total: number };
 }) {
   const t          = useTheme();
+  const styles     = useStyles();
   const pressScale = useSharedValue(1);
 
   const animStyle = useAnimatedStyle(() => ({
@@ -236,7 +238,9 @@ export function TodoListPanel({
   onUpdateList,
   completionMap = {},
 }: TodoListPanelProps) {
-  const t                   = useTheme();
+  const t = useTheme();
+  const q = useQuestTheme();
+  const styles = useStyles();
   const [newListOpen, setNewListOpen] = useState(false);
 
   return (
@@ -286,7 +290,12 @@ export function TodoListPanel({
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
-const styles = StyleSheet.create({
+const useStyles = () => {
+  const q = useQuestTheme();
+  return useMemo(() => makeStyles(q), [q]);
+};
+
+const makeStyles = (q: QuestPalette) => StyleSheet.create({
   panel: {
     flex: 1,
     paddingTop:     SPACING[4],
@@ -303,23 +312,6 @@ const styles = StyleSheet.create({
     letterSpacing: LETTER_SPACING.widest,
   },
   addBtn: {
-<<<<<<< Updated upstream
-    width:        28, height: 28,
-    borderRadius: RADIUS.md,
-    borderWidth:  1,
-    alignItems:   'center',
-    justifyContent: 'center',
-  },
-  listRow: {
-    flexDirection:    'row',
-    alignItems:       'center',
-    paddingHorizontal: SPACING[3],
-    paddingVertical:  SPACING[2],
-    gap:              SPACING[2],
-    borderRadius:     RADIUS.md,
-    marginHorizontal: SPACING[1],
-    marginVertical:   1,
-=======
     width:           46,
     height:          46,
     borderRadius:    q.chronicle ? 6 : 23,
@@ -367,10 +359,7 @@ const styles = StyleSheet.create({
     fontFamily:    FONTS.bodySemiBold,
     fontSize:      FONT_SIZE.base + 2,
     letterSpacing: -0.2,
->>>>>>> Stashed changes
   },
-  listRowContent: { flex: 1, gap: 3 },
-  listName: { fontSize: FONT_SIZE.sm },
   miniProgressWrap: {
     flexDirection: 'row',
     alignItems:    'center',
@@ -395,9 +384,6 @@ const styles = StyleSheet.create({
   modalScrim: {
     flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING[6],
   },
-<<<<<<< Updated upstream
-  modalPanel: { width: '100%', maxWidth: 400 },
-=======
   modalPanel: {
     width:           '100%',
     maxWidth:        400,
@@ -410,8 +396,7 @@ const styles = StyleSheet.create({
     shadowRadius:    16,
     elevation:       10,
   },
->>>>>>> Stashed changes
-  modalTitle: {
+ modalTitle: {
     fontFamily:    FONTS.displayBold,
     fontSize:      FONT_SIZE.lg,
     letterSpacing: LETTER_SPACING.wide,

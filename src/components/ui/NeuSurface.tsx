@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
-import { QUEST } from '../../constants/theme';
 import { useQuestTheme, type QuestPalette } from '../../store/useThemeStore';
 
 type Material = 'glass' | 'raised' | 'recessed';

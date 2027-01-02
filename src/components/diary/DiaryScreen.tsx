@@ -1,11 +1,11 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity,
   StyleSheet, Modal, Pressable,
   TextInput, ScrollView,
 } from 'react-native';
 import Animated, { FadeIn, SlideInRight } from 'react-native-reanimated';
-import { useTheme } from '../../store/useThemeStore';
+import { useTheme, useQuestTheme, QuestPalette } from '../../store/useThemeStore';
 import { useDiary, todayStr } from '../../hooks/useDiary';
 import { JournalCalendarNav } from './JournalCalendarNav';
 import { EntryEditor }        from './EntryEditor';
@@ -32,6 +32,7 @@ function NewFolderModal({
   onCreate: (name: string, icon: string, color: string) => void;
 }) {
   const t = useTheme();
+  const styles = useStyles();
   const [name,  setName]  = useState('');
   const [icon,  setIcon]  = useState('cool:folder');
   const [color, setColor] = useState(FOLDER_COLORS[0]);
@@ -101,6 +102,7 @@ function FolderRow({
   entryCount: number;
 }) {
   const t = useTheme();
+  const styles = useStyles();
   return (
     <SwipeToDelete
       enabled={!folder.isDailyJournal}
@@ -159,6 +161,7 @@ function EntryItem({
   onDelete: (id: string) => void;
 }) {
   const t = useTheme();
+  const styles = useStyles();
   const preview = entry.bodyJson.replace(/[{}\":\\]/g, '').slice(0, 180);
 
   return (
@@ -199,6 +202,8 @@ function EntryItem({
 // ─── DiaryScreen ──────────────────────────────────────────────────────────────
 export function DiaryScreen() {
   const t = useTheme();
+  const q = useQuestTheme();
+  const styles = useStyles();
 
   const {
     folders, activeFolderId, setActiveFolder, journalFolder,
@@ -432,7 +437,8 @@ function formatShortDate(dateStr: string): string {
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
-const styles = StyleSheet.create({
+function makeDiaryScreenStyles(q: QuestPalette) {
+  return StyleSheet.create({
   root: { flex: 1 },
 
   // Folders layer
@@ -462,11 +468,7 @@ const styles = StyleSheet.create({
     gap:               SPACING[3],
     paddingHorizontal: SPACING[4],
     paddingVertical:   SPACING[3],
-<<<<<<< Updated upstream
-    borderRadius:      RADIUS.lg,
-=======
     borderRadius:      q.chronicle ? 6 : 20,
->>>>>>> Stashed changes
     borderWidth:       1,
   },
   folderIconWrap: {
@@ -511,11 +513,7 @@ const styles = StyleSheet.create({
     paddingBottom:     SPACING[16],
   },
   entryItem: {
-<<<<<<< Updated upstream
-    borderRadius: RADIUS.lg,
-=======
     borderRadius: q.chronicle ? 6 : 20,
->>>>>>> Stashed changes
     borderWidth:  1,
     padding:      SPACING[4],
     gap:          3,
@@ -539,6 +537,7 @@ const styles = StyleSheet.create({
   newFolderTitle: { fontFamily: FONTS.displayBold, fontSize: FONT_SIZE.lg, letterSpacing: 1 },
   fieldLabel:    { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs, letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: SPACING[1] },
   nameInput:     { fontFamily: FONTS.body, fontSize: FONT_SIZE.base, borderWidth: 1, borderRadius: RADIUS.lg, paddingHorizontal: SPACING[4], paddingVertical: SPACING[3] },
+  submitBtn:     { fontFamily: FONTS.bodyBold, fontSize: FONT_SIZE.sm, color: '#1A1628' },
   colorGrid:     { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING[2] },
   colorSwatch:   { width: 32, height: 32, borderRadius: RADIUS.full },
   colorActive:   { borderWidth: 3, borderColor: '#fff' },
@@ -547,5 +546,11 @@ const styles = StyleSheet.create({
   btnCreate:     { flex: 1, borderRadius: RADIUS.xl, paddingVertical: SPACING[3], alignItems: 'center' },
   btnText:       { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.base },
 });
+}
+
+const useStyles = () => {
+  const q = useQuestTheme();
+  return useMemo(() => makeDiaryScreenStyles(q), [q]);
+};
 
 export default DiaryScreen;

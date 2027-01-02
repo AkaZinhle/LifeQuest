@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
 } from 'react-native';
@@ -6,7 +6,7 @@ import Animated, {
   useSharedValue, useAnimatedStyle, withSpring,
   withSequence, FadeIn, Layout,
 } from 'react-native-reanimated';
-import { useTheme } from '../../store/useThemeStore';
+import { useTheme, useQuestTheme, QuestPalette } from '../../store/useThemeStore';
 import { AppIcon, GlassPanel, DiamondIcon, GoldDivider } from '../ui';
 import { XPParticles, XPLabel } from '../particles';
 import {
@@ -30,7 +30,9 @@ function PinnedRow({
   color:     string;
   onComplete: (id: string) => Promise<{ xpGained: number }>;
 }) {
-  const t    = useTheme();
+  const t = useTheme();
+  const q = useQuestTheme();
+  const styles = useStyles();
   const ref  = React.useRef<View>(null);
   const [particleActive, setParticleActive] = React.useState(false);
   const [particleOrigin, setParticleOrigin] = React.useState({ x: 0, y: 0 });
@@ -114,6 +116,8 @@ export function PinnedTodosWidget({
   todos, listColors, onComplete, onViewAll,
 }: PinnedTodosWidgetProps) {
   const t = useTheme();
+  const q = useQuestTheme();
+  const styles = useStyles();
   if (todos.length === 0) return null;
 
   return (
@@ -147,7 +151,8 @@ export function PinnedTodosWidget({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(q: QuestPalette) {
+  return StyleSheet.create({
   panel: { marginBottom: SPACING[3] },
   widgetHeader: {
     flexDirection: 'row', alignItems: 'center',
@@ -157,12 +162,6 @@ const styles = StyleSheet.create({
   countBadge:  { fontFamily: FONTS.mono, fontSize: FONT_SIZE.xs },
   viewAll:     { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs },
   pinnedRow: {
-<<<<<<< Updated upstream
-    flexDirection:    'row',
-    alignItems:       'center',
-    gap:              SPACING[2],
-    paddingVertical:  SPACING[2],
-=======
     flexDirection:     'row',
     alignItems:        'center',
     borderRadius:      q.chronicle ? 4 : 18,
@@ -177,7 +176,6 @@ const styles = StyleSheet.create({
     paddingVertical:   SPACING[1],
     marginBottom:      SPACING[2],
     minHeight:         48,
->>>>>>> Stashed changes
   },
   checkbox: {
     width:        22, height: 22,
@@ -190,3 +188,11 @@ const styles = StyleSheet.create({
   pinnedTitle: { flex: 1, fontFamily: FONTS.body, fontSize: FONT_SIZE.sm },
   dueDate:     { fontSize: 12 },
 });
+}
+
+const useStyles = () => {
+  const q = useQuestTheme();
+  return useMemo(() => makeStyles(q), [q]);
+};
+
+export default PinnedTodosWidget;

@@ -30,17 +30,6 @@
  * Mono:    "JetBrains Mono" — timer readouts, XP numbers, coin counts.
  * Label:   "Nunito SemiBold" — UI labels, button text, nav items.
  */
-<<<<<<< Updated upstream
-export const FONTS = {
-  display:       'CinzelDecorative-Regular',
-  displayBold:   'CinzelDecorative-Bold',
-  body:          'Nunito-Regular',
-  bodySemiBold:  'Nunito-SemiBold',
-  bodyBold:      'Nunito-Bold',
-  mono:          'JetBrainsMono-Regular',
-  monoBold:      'JetBrainsMono-Bold',
-} as const;
-=======
 // Active interface style. "neu" = Neumorphism, "chronicle" = game quest
 // menu look. The store calls setActiveStyle() when the style changes.
 // FONTS and RADIUS are getters, so styles that rebuild on a theme change
@@ -64,7 +53,6 @@ export const FONTS: {
   get mono()        { return 'Inter_500Medium'; },
   get monoBold()    { return 'Inter_700Bold'; },
 };
->>>>>>> Stashed changes
 
 export const FONT_SIZE = {
   xs:    10,

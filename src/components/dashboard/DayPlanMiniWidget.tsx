@@ -1,11 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
 } from 'react-native';
-import { useTheme } from '../../store/useThemeStore';
-import { AppIcon } from '../ui';
+import { useTheme, useQuestTheme, type QuestPalette } from '../../store/useThemeStore';
+import { AppIcon, GlassPanel, DiamondIcon } from '../ui';
 import { useDayPlanStore } from '../../store/useDayPlanStore';
-import { GlassPanel, DiamondIcon } from '../ui';
 import { formatMinutes, formatDuration } from '../../utils/timelineLayout';
 import { INBOX_START_TIME } from '../../db/models/DayPlanEvent';
 import { FONTS, FONT_SIZE, SPACING, RADIUS } from '../../constants/theme';
@@ -20,18 +19,21 @@ interface DayPlanMiniWidgetProps {
 // ─── Event row ────────────────────────────────────────────────────────────────
 function MiniEvent({ event, isActive }: { event: DayPlanEvent; isActive: boolean }) {
   const t       = useTheme();
+  const q       = useQuestTheme();
+  const styles  = useStyles();
   const nowMin  = useDayPlanStore((s) => s.nowMinutes);
   const progress = event.isCompleted ? 1 : event.progressRatio(nowMin);
+  const eventColor = event.colorHex || q.gold;
 
   return (
     <View
       style={[
         styles.miniEvent,
         {
-          backgroundColor: t.bgCard,
-          borderColor:     isActive ? event.colorHex : t.bgPanelBorder,
-          borderLeftColor: event.colorHex,
-          opacity:         event.isCompleted ? 0.5 : 1,
+          borderColor:     isActive ? eventColor : q.recessTop,
+          borderLeftColor: eventColor,
+          borderLeftWidth: 3,
+          opacity:         event.isCompleted ? 0.55 : 1,
         },
       ]}
     >
@@ -40,24 +42,24 @@ function MiniEvent({ event, isActive }: { event: DayPlanEvent; isActive: boolean
         <View
           style={[
             styles.eventProgressFill,
-            { width: `${progress * 100}%`, backgroundColor: `${event.colorHex}20` },
+            { width: `${progress * 100}%`, backgroundColor: `${eventColor}20` },
           ]}
         />
       )}
 
       {/* Active pulse dot */}
       {isActive && (
-        <View style={[styles.activeDot, { backgroundColor: event.colorHex }]} />
+        <View style={[styles.activeDotStyle, { backgroundColor: eventColor }]} />
       )}
 
-      <AppIcon name={event.icon || 'cool:clipboard-list'} size={12} color={event.colorHex} />
+      <AppIcon name={event.icon || 'cool:clipboard-list'} size={12} color={eventColor} />
 
       <View style={styles.eventInfo}>
         <Text
           style={[
             styles.eventTitle,
             {
-              color: event.isCompleted ? t.textMuted : t.textPrimary,
+              color:              event.isCompleted ? t.textMuted : t.textPrimary,
               textDecorationLine: event.isCompleted ? 'line-through' : 'none',
             },
           ]}
@@ -74,7 +76,7 @@ function MiniEvent({ event, isActive }: { event: DayPlanEvent; isActive: boolean
         <Text style={[styles.completedCheck, { color: t.accentGreen }]}>✓</Text>
       )}
       {isActive && !event.isCompleted && (
-        <Text style={[styles.progressPct, { color: event.colorHex }]}>
+        <Text style={[styles.progressPct, { color: eventColor }]}>
           {Math.round(progress * 100)}%
         </Text>
       )}
@@ -85,6 +87,7 @@ function MiniEvent({ event, isActive }: { event: DayPlanEvent; isActive: boolean
 // ─── Widget ───────────────────────────────────────────────────────────────────
 export function DayPlanMiniWidget({ events, onViewAll }: DayPlanMiniWidgetProps) {
   const t      = useTheme();
+  const styles = useStyles();
   const nowMin = useDayPlanStore((s) => s.nowMinutes);
 
   // Filter to only scheduled events (not inbox), sort by start time
@@ -136,7 +139,12 @@ export function DayPlanMiniWidget({ events, onViewAll }: DayPlanMiniWidgetProps)
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = () => {
+  const q = useQuestTheme();
+  return useMemo(() => makeStyles(q), [q]);
+};
+
+const makeStyles = (q: QuestPalette) => StyleSheet.create({
   panel: { marginBottom: SPACING[3] },
   header: {
     flexDirection: 'row', alignItems: 'center',
@@ -147,17 +155,6 @@ const styles = StyleSheet.create({
   viewAll: { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs },
   eventList: { gap: SPACING[2] },
   miniEvent: {
-<<<<<<< Updated upstream
-    flexDirection:  'row',
-    alignItems:     'center',
-    gap:            SPACING[2],
-    borderRadius:   RADIUS.lg,
-    borderWidth:    1,
-    borderLeftWidth: 3,
-    padding:        SPACING[2],
-    overflow:       'hidden',
-    position:       'relative',
-=======
     flexDirection:     'row',
     alignItems:        'center',
     gap:               SPACING[3],
@@ -170,25 +167,11 @@ const styles = StyleSheet.create({
     borderRightColor:  q.recessBot,
     paddingHorizontal: SPACING[3],
     paddingVertical:   SPACING[3],
->>>>>>> Stashed changes
+    overflow:          'hidden',
   },
   eventProgressFill: {
     position: 'absolute', left: 0, top: 0, bottom: 0,
-    borderRadius: RADIUS.lg,
-  },
-<<<<<<< Updated upstream
-  activeDot: {
-    width: 6, height: 6, borderRadius: 3,
-    position: 'absolute', left: 6, top: 6,
-=======
-  eventCheckActive: {
-    backgroundColor: q.accentSoft,
-  },
-  eventCheckDot: {
-    width:        6,
-    height:       6,
-    borderRadius: 3,
-    backgroundColor: q.gold,
+    borderRadius: q.chronicle ? 4 : RADIUS.lg,
   },
   eventInfo: { flex: 1 },
   eventTitle: {
@@ -203,44 +186,9 @@ const styles = StyleSheet.create({
     color:      q.mute,
     marginTop:  2,
   },
-  progressPct: { fontFamily: FONTS.monoBold, fontSize: FONT_SIZE.xs, color: q.gold },
-  moreRow: { paddingVertical: 4 },
-  moreText: { fontFamily: FONTS.body, fontSize: FONT_SIZE.xs + 1, color: q.mute, textAlign: 'center' },
-  emptyWrap: {
-    flexDirection: 'row',
-    alignItems:    'center',
-    gap:           SPACING[3],
-    paddingVertical: SPACING[1],
-  },
-  emptyIcon: {
-    width:           36,
-    height:          36,
-    borderRadius:    q.chronicle ? 4 : 12,
-    backgroundColor: q.recessFill,
-    alignItems:      'center',
-    justifyContent:  'center',
-  },
-  emptyText: { flex: 1, fontFamily: FONTS.body, fontSize: FONT_SIZE.sm + 1, color: q.mute },
-  emptyAction: {
-    flexDirection:     'row',
-    alignItems:        'center',
-    gap:               4,
-    minHeight:         34,
-    paddingHorizontal: SPACING[3],
-    borderRadius:      q.chronicle ? 3 : RADIUS.full,
-    backgroundColor:   q.gold,
-  },
-  emptyActionText: {
-    fontFamily: FONTS.bodySemiBold,
-    fontSize:   FONT_SIZE.sm,
-    color:      q.night,
->>>>>>> Stashed changes
-  },
-  eventInfo:      { flex: 1 },
-  eventTitle:     { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs },
-  eventMeta:      { fontFamily: FONTS.mono, fontSize: FONT_SIZE.xs, marginTop: 1 },
   completedCheck: { fontSize: 12, fontFamily: FONTS.bodyBold },
-  progressPct:    { fontFamily: FONTS.mono, fontSize: FONT_SIZE.xs },
-  moreRow:        { paddingVertical: SPACING[1] },
-  moreText:       { fontFamily: FONTS.body, fontSize: FONT_SIZE.xs, textAlign: 'center' },
+  progressPct:    { fontFamily: FONTS.monoBold, fontSize: FONT_SIZE.xs, color: q.gold },
+  activeDotStyle: { position: 'absolute', left: 6, top: 6, width: 6, height: 6, borderRadius: 3 },
+  moreRow:  { paddingVertical: 4 },
+  moreText: { fontFamily: FONTS.body, fontSize: FONT_SIZE.xs + 1, color: q.mute, textAlign: 'center' },
 });

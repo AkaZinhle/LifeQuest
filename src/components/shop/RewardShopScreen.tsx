@@ -4,7 +4,7 @@ import {
   StyleSheet, Alert,
 } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { useTheme } from '../../store/useThemeStore';
+import { useTheme, useQuestTheme, type QuestPalette } from '../../store/useThemeStore';
 import { useUserStore } from '../../store/useUserStore';
 import { useShop } from '../../hooks/useShop';
 import { ShopItemCard }        from './ShopItemCard';
@@ -35,6 +35,8 @@ interface RewardShopScreenProps {
 // ─── Screen ───────────────────────────────────────────────────────────────────
 export function RewardShopScreen({ onBack }: RewardShopScreenProps) {
   const t          = useTheme();
+  const q          = useQuestTheme();
+  const styles     = useStyles();
   const coins      = useUserStore((s) => s.coins);
   const userLevel  = useUserStore((s) => s.level);
 
@@ -175,15 +177,9 @@ export function RewardShopScreen({ onBack }: RewardShopScreenProps) {
             <AppIcon
               name={manageMode ? 'cool:check' : 'cool:pencil'}
               size={12}
-<<<<<<< Updated upstream
-              color={manageMode ? '#1A1628' : t.accentGold}
-            />
-            <Text style={[styles.manageToggleText, { color: manageMode ? '#1A1628' : t.accentGold }]}>
-=======
               color={manageMode ? t.textOnAccent : t.accentGold}
             />
             <Text style={[styles.manageToggleText, { color: manageMode ? t.textOnAccent : t.accentGold }]}>
->>>>>>> Stashed changes
               {manageMode ? 'Done' : 'Edit Store'}
             </Text>
           </TouchableOpacity>
@@ -345,17 +341,18 @@ export function RewardShopScreen({ onBack }: RewardShopScreenProps) {
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
-const styles = StyleSheet.create({
+const useStyles = () => {
+  const q = useQuestTheme();
+  return useMemo(() => makeStyles(q), [q]);
+};
+
+const makeStyles = (q: QuestPalette) => StyleSheet.create({
   root:    { flex: 1 },
-<<<<<<< Updated upstream
-  header:  { borderRadius: 0, borderWidth: 0, borderBottomWidth: 1 },
-=======
   header:  {
     marginHorizontal: SPACING[4],
     marginTop:        SPACING[2],
     borderRadius:     q.chronicle ? 6 : 24,
   },
->>>>>>> Stashed changes
   headerTop: { flexDirection: 'row', alignItems: 'center', gap: SPACING[3] },
   headerTitle: { fontFamily: FONTS.displayBold, fontSize: FONT_SIZE.base, letterSpacing: LETTER_SPACING.widest },
   headerSub:   { fontFamily: FONTS.body, fontSize: FONT_SIZE.xs, marginTop: 2 },

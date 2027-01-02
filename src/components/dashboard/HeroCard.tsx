@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet, Image,
 } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useTheme } from '../../store/useThemeStore';
+import { useTheme, useQuestTheme, QuestPalette } from '../../store/useThemeStore';
 import { useUserStore } from '../../store/useUserStore';
 import { AppIcon, XPBar, CoinBadge } from '../ui';
 import { rankForLevel } from '../../constants/xpTable';
@@ -19,7 +19,9 @@ interface HeroCardProps {
 }
 
 export function HeroCard({ onAvatarPress }: HeroCardProps) {
-  const t               = useTheme();
+  const t   = useTheme();
+  const q   = useQuestTheme();
+  const styles = useStyles();
   const displayName     = useUserStore((s) => s.displayName);
   const profilePhotoUri = useUserStore((s) => s.profilePhotoUri);
   const level           = useUserStore((s) => s.level);
@@ -56,50 +58,49 @@ export function HeroCard({ onAvatarPress }: HeroCardProps) {
 
       {/* The whole top section opens the profile. */}
       <TouchableOpacity onPress={onAvatarPress} activeOpacity={0.85}>
-      <View style={styles.cardInner}>
         {/* Left: text info */}
-        <View style={styles.heroInfo}>
-          {/* Greeting */}
-          <Text style={[styles.greeting, { color: t.textMuted }]}>
-            {greeting},
-          </Text>
-
-          {/* Name */}
-          <Text style={[styles.heroName, { color: t.textPrimary }]} numberOfLines={1}>
-            {displayName || 'Hero'}
-          </Text>
-
-          {/* Rank badge */}
-          <View style={[styles.rankBadge, { backgroundColor: `${rank.color}22`, borderColor: rank.color }]}>
-            <AppIcon name={rank.icon} size={12} color={rank.color} />
-            <Text style={[styles.rankText, { color: rank.color }]}>
-              {rank.title.toUpperCase()}
+        <View style={styles.topRow}>
+          <View style={styles.left}>
+            {/* Greeting */}
+            <Text style={[styles.greeting, { color: q.mute }]}>
+              {greeting},
             </Text>
-            <Text style={[styles.levelText, { color: rank.color }]}>
-              Lv.{level}
+
+            {/* Name */}
+            <Text style={[styles.name, { color: q.ink }]} numberOfLines={1}>
+              {displayName || 'Hero'}
             </Text>
-          </View>
 
-          {/* XP bar */}
-          <View style={styles.xpWrap}>
-            <XPBar compact style={styles.xpBar} />
-          </View>
-
-          {/* Stats row */}
-          <View style={styles.statsRow}>
-            <CoinBadge compact showDelta />
-            <View style={[styles.statDivider, { backgroundColor: t.bgPanelBorder }]} />
-            <View style={styles.stat}>
-              <Text style={[styles.statVal, { color: t.accentGreen }]}>
-                {xpTotal.toLocaleString()}
+            {/* Rank badge */}
+            <View style={[styles.rankBadge, { backgroundColor: `${rank.color}22`, borderColor: rank.color }]}>
+              <AppIcon name={rank.icon} size={12} color={rank.color} />
+              <Text style={[styles.rankText, { color: rank.color }]}>
+                {rank.title.toUpperCase()}
               </Text>
-              <Text style={[styles.statLbl, { color: t.textMuted }]}>total XP</Text>
+              <Text style={[styles.levelText, { color: rank.color }]}>
+                Lv.{level}
+              </Text>
+            </View>
+
+            {/* XP bar */}
+            <View style={styles.xpWrap}>
+              <XPBar compact style={styles.xpBar} />
+            </View>
+
+            {/* Stats row */}
+            <View style={styles.statsRow}>
+              <CoinBadge compact showDelta />
+              <View style={[styles.statDivider, { backgroundColor: t.bgPanelBorder }]} />
+              <View style={styles.stat}>
+                <Text style={[styles.statVal, { color: t.accentGreen }]}>
+                  {xpTotal.toLocaleString()}
+                </Text>
+                <Text style={[styles.statLbl, { color: q.mute }]}>total XP</Text>
+              </View>
             </View>
           </View>
-        </View>
 
-        {/* Right: Profile Picture Frame */}
-        <View>
+          {/* Right: Profile Picture Frame */}
           <View
             style={[
               styles.profileFrame,
@@ -132,22 +133,20 @@ export function HeroCard({ onAvatarPress }: HeroCardProps) {
             </View>
           </View>
         </View>
-      </View>
       </TouchableOpacity>
     </Animated.View>
   );
 }
 
-const styles = StyleSheet.create({
+function makeHeroCardStyles(q: QuestPalette) {
+  return StyleSheet.create({
   card: {
     borderRadius: RADIUS['2xl'],
     overflow:     'hidden',
     marginBottom: SPACING[3],
     ...SHADOW.md,
   },
-<<<<<<< Updated upstream
-  cardInner: {
-=======
+
   topRow: {
     flexDirection:  'row',
     alignItems:     'center',
@@ -161,7 +160,7 @@ const styles = StyleSheet.create({
   greeting: {
     fontFamily: FONTS.bodySemiBold,
     fontSize:   FONT_SIZE.sm,
-    color:      q.mute,
+    color:      '#6B6490',
   },
   name: {
     fontFamily:    FONTS.displayBold,
@@ -174,13 +173,11 @@ const styles = StyleSheet.create({
   recess: {
     flexDirection:     'row',
     alignItems:        'center',
-    borderRadius:      q.chronicle ? 4 : 18,
-    backgroundColor:   q.recessFill,
+    borderRadius:      18,
+    backgroundColor:   'rgba(40,44,74,0.5)',
     borderWidth:       1,
-    borderTopColor:    q.recessTop,
-    borderLeftColor:   q.recessTop,
-    borderBottomColor: q.recessBot,
-    borderRightColor:  q.recessBot,
+    borderColor:       'rgba(180,160,255,0.15)',
+    borderLeftColor:   '#9B79F0',
     paddingHorizontal: SPACING[4],
     paddingVertical:   SPACING[2] + 2,
     marginTop:         SPACING[4],
@@ -190,32 +187,32 @@ const styles = StyleSheet.create({
   recessDivider: {
     width:           1,
     height:          26,
-    backgroundColor: q.line,
+    backgroundColor: 'rgba(180,160,255,0.15)',
     marginHorizontal: SPACING[3],
   },
   recessLabel: {
     fontFamily: FONTS.bodySemiBold,
     fontSize:   FONT_SIZE.xs,
-    color:      q.mute,
+    color:      '#6B6490',
     marginBottom: 1,
   },
   recessValue: {
     fontFamily:    FONTS.bodyBold,
     fontSize:      FONT_SIZE.base + 1,
-    color:         q.ink,
+    color:         '#F0EEFF',
     letterSpacing: -0.2,
   },
+  recessRow: { flex: 1, gap: SPACING[2] },
+  recessRight: { alignItems: 'flex-end' },
 
   // XP bar
   xpRow: {
->>>>>>> Stashed changes
     flexDirection: 'row',
     alignItems:    'center',
     padding:       SPACING[4],
     gap:           SPACING[3],
   },
   heroInfo: { flex: 1, gap: SPACING[2] },
-  greeting: { fontFamily: FONTS.body, fontSize: FONT_SIZE.xs },
   heroName: {
     fontFamily:    FONTS.displayBold,
     fontSize:      FONT_SIZE['2xl'],
@@ -243,7 +240,7 @@ const styles = StyleSheet.create({
   statDivider: { width: 1, height: 20 },
   stat:        { gap: 1 },
   statVal:     { fontFamily: FONTS.monoBold, fontSize: FONT_SIZE.sm },
-  statLbl:     { fontFamily: FONTS.body, fontSize: 9 },
+  statLbl:     { fontFamily: FONTS.body, fontSize: 9, color: q.mute },
 
   // Profile Picture Frame
   profileFrame: {
@@ -289,4 +286,11 @@ const styles = StyleSheet.create({
     borderColor:     '#1A1628',
   },
 });
+}
 
+const useStyles = () => {
+  const q = useQuestTheme();
+  return useMemo(() => makeHeroCardStyles(q), [q]);
+};
+
+export default HeroCard;

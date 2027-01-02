@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import {
   View, Text, TouchableOpacity,
   StyleSheet, useWindowDimensions, Alert,
@@ -6,7 +6,7 @@ import {
 import Animated, {
   FadeIn, useSharedValue, useAnimatedStyle, withSpring,
 } from 'react-native-reanimated';
-import { useTheme } from '../../store/useThemeStore';
+import { useTheme, useQuestTheme, type QuestPalette } from '../../store/useThemeStore';
 import { useTodos } from '../../hooks/useTodos';
 import { useStaleQuests } from '../../hooks/useStaleQuests';
 import { TodoListPanel }    from './TodoListPanel';
@@ -24,7 +24,9 @@ import {
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 export function TodosScreen() {
-  const t           = useTheme();
+  const t = useTheme();
+  const q = useQuestTheme();
+  const styles = useStyles();
   const { width }   = useWindowDimensions();
   const isTablet    = width >= BREAKPOINTS.tablet;
 
@@ -408,7 +410,12 @@ export function TodosScreen() {
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
-const styles = StyleSheet.create({
+const useStyles = () => {
+  const q = useQuestTheme();
+  return useMemo(() => makeStyles(q), [q]);
+};
+
+const makeStyles = (q: QuestPalette) => StyleSheet.create({
   root: {
     flex: 1,
   },
@@ -450,9 +457,6 @@ const styles = StyleSheet.create({
     paddingVertical:  SPACING[3],
     borderBottomWidth: 1,
   },
-<<<<<<< Updated upstream
-  taskHeaderLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
-=======
   taskHeaderLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, gap: SPACING[2] },
   backBtn: {
     width:           38,
@@ -478,7 +482,6 @@ const styles = StyleSheet.create({
     backgroundColor: q.recessFill,
     marginLeft:      SPACING[1],
   },
->>>>>>> Stashed changes
   taskHeaderTitle: {
     fontFamily: FONTS.displayBold,
     fontSize:   FONT_SIZE.lg,
@@ -519,21 +522,14 @@ const styles = StyleSheet.create({
     fontSize:   FONT_SIZE.xs,
   },
   reorderDoneBtn: {
-<<<<<<< Updated upstream
-    borderRadius:      RADIUS.full,
-=======
     borderRadius:      q.chronicle ? 3 : RADIUS.full,
     backgroundColor:   q.gold,
->>>>>>> Stashed changes
     paddingHorizontal: SPACING[3],
     paddingVertical:   SPACING[1],
   },
   reorderDoneText: {
     fontFamily: FONTS.bodyBold,
     fontSize:   FONT_SIZE.xs,
-<<<<<<< Updated upstream
-    color:      '#1A1628',
-=======
     color:      q.night,
   },
   completedPanel: {
@@ -549,7 +545,6 @@ const styles = StyleSheet.create({
     shadowOpacity:     0.55,
     shadowRadius:      14,
     elevation:         7,
->>>>>>> Stashed changes
   },
   completedHeader: {
     flexDirection: 'row',
@@ -581,23 +576,9 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.body, fontSize: FONT_SIZE.base, textAlign: 'center',
   },
   fab: {
-<<<<<<< Updated upstream
-    position:     'absolute',
-    right:        SPACING[5],
-    bottom:       SPACING[6],
-    width:        56, height: 56,
-    borderRadius: 28,
-    alignItems:   'center',
-    justifyContent: 'center',
-    elevation:    8,
-    shadowColor:  '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius:  8,
-  },
-  fabText: {
-    fontSize: 28, color: '#1A1628', fontFamily: FONTS.bodyBold, lineHeight: 32,
-=======
+    position:        'absolute',
+    right:           SPACING[5],
+    bottom:          SPACING[6],
     width:           62,
     height:          62,
     borderRadius:    q.chronicle ? 8 : 31,
@@ -611,7 +592,12 @@ const styles = StyleSheet.create({
     shadowOpacity:   0.6,
     shadowRadius:    16,
     elevation:       10,
->>>>>>> Stashed changes
+  },
+  fabText: {
+    fontSize:   28,
+    color:      '#1A1628',
+    fontFamily: FONTS.bodyBold,
+    lineHeight: 32,
   },
 });
 
