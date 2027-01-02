@@ -13,13 +13,8 @@ import Animated, {
   useSharedValue,
   runOnJS,
 } from 'react-native-reanimated';
-<<<<<<< Updated upstream
 import { useTheme } from '../../store/useThemeStore';
 import { PANEL, RADIUS, SHADOW, DURATION } from '../../constants/theme';
-=======
-import { useTheme, useUiStyle } from '../../store/useThemeStore';
-import { PANEL, RADIUS, DURATION } from '../../constants/theme';
->>>>>>> Stashed changes
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 interface GlassPanelProps {
@@ -54,9 +49,6 @@ export function GlassPanel({
   testID,
 }: GlassPanelProps) {
   const t = useTheme();
-  const chronicle = useUiStyle() === 'chronicle';
-  // Chronicle uses tight, angular corners like the game quest panels.
-  const resolvedRadius = chronicle ? Math.min(radius, 8) : radius;
 
   // ── Mount animation ────────────────────────────────────────────────────────
   const opacity      = useSharedValue(animated ? 0 : 1);
@@ -77,7 +69,6 @@ export function GlassPanel({
   const borderColor = accentBorder ? t.accentGold : t.bgPanelBorder;
   const resolvedPadding = padding === false ? 0 : (padding ?? PANEL.padding);
 
-<<<<<<< Updated upstream
   const containerStyle: ViewStyle = {
     borderRadius:  radius,
     borderWidth:   PANEL.borderWidth,
@@ -88,31 +79,6 @@ export function GlassPanel({
 
   const contentStyle: ViewStyle = {
     padding: resolvedPadding,
-=======
-  const shadowStyle: ViewStyle = shadow === 'none'
-    ? {}
-    : {
-        shadowColor:   t.shadow,
-        shadowOffset:  { width: 5, height: 7 },
-        shadowOpacity: 0.5,
-        shadowRadius:  14,
-        elevation:     7,
-      };
-
-  const outerStyle: ViewStyle = {
-    borderRadius:  resolvedRadius,
-    backgroundColor: t.bgCard,
-    ...shadowStyle,
-  };
-
-  const faceStyle: ViewStyle = {
-    borderRadius:    resolvedRadius,
-    borderWidth:     PANEL.borderWidth,
-    borderColor,
-    backgroundColor: t.bgCard,
-    overflow:        'hidden',
-    padding:         resolvedPadding,
->>>>>>> Stashed changes
   };
 
   // ── Render ─────────────────────────────────────────────────────────────────

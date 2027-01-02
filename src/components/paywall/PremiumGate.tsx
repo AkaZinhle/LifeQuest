@@ -66,11 +66,7 @@ function LockOverlay({
             style={[styles.upgradeBtn, { backgroundColor: t.accentGold }]}
             activeOpacity={1}
           >
-<<<<<<< Updated upstream
             <Text style={[styles.upgradeBtnText, { color: '#1A1628' }]}>
-=======
-            <Text style={[styles.upgradeBtnText, { color: t.textOnAccent }]}>
->>>>>>> Stashed changes
               Upgrade to Premium
             </Text>
           </TouchableOpacity>
