@@ -450,35 +450,7 @@ const styles = StyleSheet.create({
     paddingVertical:  SPACING[3],
     borderBottomWidth: 1,
   },
-<<<<<<< Updated upstream
   taskHeaderLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
-=======
-  taskHeaderLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, gap: SPACING[2] },
-  backBtn: {
-    width:           38,
-    height:          38,
-    borderRadius:    q.chronicle ? 4 : 19,
-    borderWidth:     q.chronicle ? 1 : 0,
-    borderColor:     q.line,
-    alignItems:      'center',
-    justifyContent:  'center',
-    backgroundColor: q.raisedFill,
-    shadowColor:     q.shadow,
-    shadowOffset:    { width: 3, height: 4 },
-    shadowOpacity:   0.5,
-    shadowRadius:    8,
-    elevation:       4,
-  },
-  headerIcon: {
-    width:           32,
-    height:          32,
-    borderRadius:    q.chronicle ? 4 : 11,
-    alignItems:      'center',
-    justifyContent:  'center',
-    backgroundColor: q.recessFill,
-    marginLeft:      SPACING[1],
-  },
->>>>>>> Stashed changes
   taskHeaderTitle: {
     fontFamily: FONTS.displayBold,
     fontSize:   FONT_SIZE.lg,
@@ -519,37 +491,14 @@ const styles = StyleSheet.create({
     fontSize:   FONT_SIZE.xs,
   },
   reorderDoneBtn: {
-<<<<<<< Updated upstream
     borderRadius:      RADIUS.full,
-=======
-    borderRadius:      q.chronicle ? 3 : RADIUS.full,
-    backgroundColor:   q.gold,
->>>>>>> Stashed changes
     paddingHorizontal: SPACING[3],
     paddingVertical:   SPACING[1],
   },
   reorderDoneText: {
     fontFamily: FONTS.bodyBold,
     fontSize:   FONT_SIZE.xs,
-<<<<<<< Updated upstream
     color:      '#1A1628',
-=======
-    color:      q.night,
-  },
-  completedPanel: {
-    marginTop:         SPACING[4],
-    paddingHorizontal: SPACING[3],
-    paddingBottom:     SPACING[2],
-    borderRadius:      q.chronicle ? 8 : RADIUS['3xl'],
-    borderWidth:       q.chronicle ? 1 : 0,
-    borderColor:       q.line,
-    backgroundColor:   q.glassFill,
-    shadowColor:       q.shadow,
-    shadowOffset:      { width: 6, height: 7 },
-    shadowOpacity:     0.55,
-    shadowRadius:      14,
-    elevation:         7,
->>>>>>> Stashed changes
   },
   completedHeader: {
     flexDirection: 'row',
@@ -581,7 +530,6 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.body, fontSize: FONT_SIZE.base, textAlign: 'center',
   },
   fab: {
-<<<<<<< Updated upstream
     position:     'absolute',
     right:        SPACING[5],
     bottom:       SPACING[6],
@@ -597,21 +545,6 @@ const styles = StyleSheet.create({
   },
   fabText: {
     fontSize: 28, color: '#1A1628', fontFamily: FONTS.bodyBold, lineHeight: 32,
-=======
-    width:           62,
-    height:          62,
-    borderRadius:    q.chronicle ? 8 : 31,
-    borderWidth:     q.chronicle ? 1 : 0,
-    borderColor:     q.chronicle ? q.gold : 'transparent',
-    alignItems:      'center',
-    justifyContent:  'center',
-    backgroundColor: q.raisedFill,
-    shadowColor:     q.shadow,
-    shadowOffset:    { width: 7, height: 9 },
-    shadowOpacity:   0.6,
-    shadowRadius:    16,
-    elevation:       10,
->>>>>>> Stashed changes
   },
 });
 

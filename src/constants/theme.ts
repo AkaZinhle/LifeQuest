@@ -30,7 +30,6 @@
  * Mono:    "JetBrains Mono" — timer readouts, XP numbers, coin counts.
  * Label:   "Nunito SemiBold" — UI labels, button text, nav items.
  */
-<<<<<<< Updated upstream
 export const FONTS = {
   display:       'CinzelDecorative-Regular',
   displayBold:   'CinzelDecorative-Bold',
@@ -40,31 +39,6 @@ export const FONTS = {
   mono:          'JetBrainsMono-Regular',
   monoBold:      'JetBrainsMono-Bold',
 } as const;
-=======
-// Active interface style. "neu" = Neumorphism, "chronicle" = game quest
-// menu look. The store calls setActiveStyle() when the style changes.
-// FONTS and RADIUS are getters, so styles that rebuild on a theme change
-// (and inline styles) pick up the right values.
-export type ActiveUiStyle = 'neu' | 'chronicle';
-let activeUiStyle: ActiveUiStyle = 'neu';
-export function setActiveStyle(style: ActiveUiStyle) {
-  activeUiStyle = style;
-}
-
-export const FONTS: {
-  display: string; displayBold: string; body: string;
-  bodySemiBold: string; bodyBold: string; mono: string; monoBold: string;
-} = {
-  // Chronicle uses a serif display face for headings (like the game menus).
-  get display()     { return activeUiStyle === 'chronicle' ? 'Cinzel_600SemiBold' : 'Inter_700Bold'; },
-  get displayBold() { return activeUiStyle === 'chronicle' ? 'Cinzel_700Bold' : 'Inter_900Black'; },
-  get body()        { return 'Inter_400Regular'; },
-  get bodySemiBold(){ return 'Inter_600SemiBold'; },
-  get bodyBold()    { return 'Inter_700Bold'; },
-  get mono()        { return 'Inter_500Medium'; },
-  get monoBold()    { return 'Inter_700Bold'; },
-};
->>>>>>> Stashed changes
 
 export const FONT_SIZE = {
   xs:    10,
@@ -117,20 +91,17 @@ export const SPACING = {
 } as const;
 
 // ─── Border Radius ────────────────────────────────────────────────────────────
-// Chronicle uses tight, angular corners. Neumorphism keeps the soft radii.
-export const RADIUS: {
-  none: number; sm: number; md: number; lg: number;
-  xl: number; '2xl': number; '3xl': number; full: number;
-} = {
-  get none()  { return 0; },
-  get sm()    { return activeUiStyle === 'chronicle' ? 2 : 4; },
-  get md()    { return activeUiStyle === 'chronicle' ? 3 : 8; },
-  get lg()    { return activeUiStyle === 'chronicle' ? 4 : 12; },
-  get xl()    { return activeUiStyle === 'chronicle' ? 6 : 16; },
-  get '2xl'() { return activeUiStyle === 'chronicle' ? 8 : 20; },
-  get '3xl'() { return activeUiStyle === 'chronicle' ? 10 : 28; },
-  get full()  { return 9999; },
-};
+export const RADIUS = {
+  none:    0,
+  sm:      4,
+  md:      8,
+  lg:      12,
+  xl:      16,
+  '2xl':   20,
+  '3xl':   28,
+  full:    9999,
+  // Special: diamond clip path is handled via transform rotate, not radius
+} as const;
 
 // ─── Shadows / Elevation ─────────────────────────────────────────────────────
 /**

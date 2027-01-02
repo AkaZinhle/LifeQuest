@@ -381,11 +381,7 @@ export function AvatarEditor({ visible, onClose }: AvatarEditorProps) {
                   onPress={onClose}
                   style={[styles.doneBtn, { backgroundColor: t.accentGold }]}
                 >
-<<<<<<< Updated upstream
                   <Text style={[styles.doneBtnText, { color: '#1A1628' }]}>
-=======
-                  <Text style={[styles.doneBtnText, { color: t.textOnAccent }]}>
->>>>>>> Stashed changes
                     Done
                   </Text>
                 </TouchableOpacity>

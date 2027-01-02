@@ -303,7 +303,6 @@ const styles = StyleSheet.create({
     letterSpacing: LETTER_SPACING.widest,
   },
   addBtn: {
-<<<<<<< Updated upstream
     width:        28, height: 28,
     borderRadius: RADIUS.md,
     borderWidth:  1,
@@ -319,55 +318,6 @@ const styles = StyleSheet.create({
     borderRadius:     RADIUS.md,
     marginHorizontal: SPACING[1],
     marginVertical:   1,
-=======
-    width:           46,
-    height:          46,
-    borderRadius:    q.chronicle ? 6 : 23,
-    alignItems:      'center',
-    justifyContent:  'center',
-    backgroundColor: q.gold,
-    shadowColor:     q.shadow,
-    shadowOffset:    { width: 4, height: 5 },
-    shadowOpacity:   0.5,
-    shadowRadius:    9,
-    elevation:       5,
-  },
-  listRow: {
-    flexDirection:     'row',
-    alignItems:        'center',
-    paddingHorizontal: SPACING[4],
-    paddingVertical:   SPACING[4],
-    minHeight:         76,
-    gap:               SPACING[3],
-    borderRadius:      RADIUS['3xl'],
-    backgroundColor:   q.glassFill,
-    marginVertical:    SPACING[2],
-    shadowColor:       q.shadow,
-    shadowOffset:      { width: 4, height: 5 },
-    shadowOpacity:     0.45,
-    shadowRadius:      10,
-    elevation:         4,
-  },
-  listRowActive: {
-    backgroundColor: q.raisedFill,
-  },
-  emblem: {
-    width:           46,
-    height:          46,
-    borderRadius:    q.chronicle ? 4 : 15,
-    alignItems:      'center',
-    justifyContent:  'center',
-    backgroundColor: q.recessFill,
-  },
-  emblemActive: {
-    backgroundColor: q.gold,
-  },
-  listRowContent: { flex: 1, gap: SPACING[2] },
-  listName: {
-    fontFamily:    FONTS.bodySemiBold,
-    fontSize:      FONT_SIZE.base + 2,
-    letterSpacing: -0.2,
->>>>>>> Stashed changes
   },
   listRowContent: { flex: 1, gap: 3 },
   listName: { fontSize: FONT_SIZE.sm },
@@ -395,22 +345,7 @@ const styles = StyleSheet.create({
   modalScrim: {
     flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING[6],
   },
-<<<<<<< Updated upstream
   modalPanel: { width: '100%', maxWidth: 400 },
-=======
-  modalPanel: {
-    width:           '100%',
-    maxWidth:        400,
-    backgroundColor: q.raisedFill,
-    borderRadius:    q.chronicle ? 8 : 28,
-    padding:         SPACING[5],
-    shadowColor:     q.shadow,
-    shadowOffset:    { width: 7, height: 9 },
-    shadowOpacity:   0.6,
-    shadowRadius:    16,
-    elevation:       10,
-  },
->>>>>>> Stashed changes
   modalTitle: {
     fontFamily:    FONTS.displayBold,
     fontSize:      FONT_SIZE.lg,

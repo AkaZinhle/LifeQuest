@@ -2,21 +2,6 @@ import React, { useState, useCallback } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { View, Text } from 'react-native';
-<<<<<<< Updated upstream
-=======
-import { useFonts } from 'expo-font';
-import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-  Inter_900Black,
-} from '@expo-google-fonts/inter';
-import {
-  Cinzel_600SemiBold,
-  Cinzel_700Bold,
-} from '@expo-google-fonts/cinzel';
->>>>>>> Stashed changes
 
 // Stores
 import { StoreProvider } from '../src/store/StoreProvider';
@@ -153,23 +138,6 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode; Fallbac
 }
 
 export default function App() {
-<<<<<<< Updated upstream
-=======
-  const [fontsLoaded, fontError] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-    Inter_900Black,
-    Cinzel_600SemiBold,
-    Cinzel_700Bold,
-  });
-
-  if (!fontsLoaded && !fontError) {
-    return <View style={{ flex: 1, backgroundColor: '#ECEDF1' }} />;
-  }
-
->>>>>>> Stashed changes
   return (
     <ErrorBoundary Fallback={RootErrorFallback}>
       <GestureHandlerRootView style={{ flex: 1 }}>
