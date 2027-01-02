@@ -137,6 +137,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
   },
   chip: {
+<<<<<<< Updated upstream
     flexDirection:    'row',
     alignItems:       'center',
     gap:              SPACING[1],
@@ -144,15 +145,42 @@ const styles = StyleSheet.create({
     borderRadius:     RADIUS.full,
     paddingHorizontal: SPACING[2],
     paddingVertical:  3,
+=======
+    flexDirection:     'row',
+    alignItems:        'center',
+    justifyContent:    'center',
+    gap:               SPACING[1.5],
+    minWidth:          36,
+    minHeight:         36,
+    borderRadius:      q.chronicle ? 4 : RADIUS.full,
+    backgroundColor:   q.raisedFill,
+    paddingHorizontal: SPACING[2] + 2,
+    shadowColor:       q.shadow,
+    shadowOffset:      { width: 4, height: 5 },
+    shadowOpacity:     0.5,
+    shadowRadius:      9,
+    elevation:         5,
+>>>>>>> Stashed changes
   },
   label: {
     fontFamily: FONTS.body,
     fontSize:   FONT_SIZE.xs,
   },
   expandedWrap: {
+<<<<<<< Updated upstream
     borderWidth:   1,
     borderRadius:  RADIUS.lg,
     padding:       SPACING[4],
+=======
+    borderRadius:    q.chronicle ? 6 : 22,
+    backgroundColor: q.glassFill,
+    padding:         SPACING[4],
+    shadowColor:     q.shadow,
+    shadowOffset:    { width: 5, height: 6 },
+    shadowOpacity:   0.5,
+    shadowRadius:    12,
+    elevation:       6,
+>>>>>>> Stashed changes
   },
   expandedRow: {
     flexDirection: 'row',
@@ -169,8 +197,13 @@ const styles = StyleSheet.create({
     marginTop:  2,
   },
   syncBtn: {
+<<<<<<< Updated upstream
     borderWidth:      1,
     borderRadius:     RADIUS.full,
+=======
+    borderRadius:      q.chronicle ? 3 : RADIUS.full,
+    backgroundColor:   q.gold,
+>>>>>>> Stashed changes
     paddingHorizontal: SPACING[3],
     paddingVertical:  SPACING[1],
   },

@@ -11,7 +11,9 @@ import { useTheme } from '../../store/useThemeStore';
 import { useDayPlanStore } from '../../store/useDayPlanStore';
 import { useDayPlan } from '../../hooks/useDayPlan';
 import { Timeline }  from './Timeline';
-import { InboxTray } from './InboxTray';
+// Inbox tray is hidden from the Day Plan screen for now. The feature code is
+// kept in InboxTray.tsx and the day plan store (inboxExpanded / toggleInbox).
+// import { InboxTray } from './InboxTray';
 import { AppIcon, GlassPanel, GoldDivider, DiamondIcon, IconPicker, SheetTopBar, useSheetDrag } from '../ui';
 import {
   FONTS, FONT_SIZE, SPACING, RADIUS, SHADOW,
@@ -40,7 +42,8 @@ const WHEEL_ITEM_H  = 40;
 const WHEEL_ROWS    = 3;
 
 const START_TIME_PRESETS = [
-  { label: 'Inbox',    value: INBOX_START_TIME },
+  // Inbox preset is hidden while the Inbox tray is not shown in the screen.
+  // { label: 'Inbox',    value: INBOX_START_TIME },
   { label: '9:00 AM',  value: 9 * 60 },
   { label: '12:00 PM', value: 12 * 60 },
   { label: '2:00 PM',  value: 14 * 60 },
@@ -497,7 +500,7 @@ function EventFormSheet({
                   <AppIcon name="cool:clock" size={16} color={color} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.timeStatusTitle, { color: isScheduled ? t.textPrimary : t.textMuted }]}>
-                      {isScheduled ? formatMinutes(startTime) : 'Unscheduled (Inbox Tray)'}
+                      {isScheduled ? formatMinutes(startTime) : 'No time set'}
                     </Text>
                     {isScheduled && (
                       <Text style={[styles.timeStatusSub, { color: color }]}>
@@ -736,7 +739,7 @@ export function DayPlanScreen() {
   const t          = useTheme();
   const activeDate = useDayPlanStore((s) => s.activeDate);
   const setDate    = useDayPlanStore((s) => s.setActiveDate);
-  const startDrag  = useDayPlanStore((s) => s.startDrag);
+  const startDrag  = useDayPlanStore((s) => s.startDrag); // used by the timeline drag
 
   const {
     scheduledEvents, inboxEvents, loading,
@@ -752,9 +755,10 @@ export function DayPlanScreen() {
     if (ev) { setEditingEv(ev); setFormOpen(true); }
   }, [scheduledEvents, inboxEvents]);
 
-  const handleDragStart = useCallback((ev: DayPlanEvent) => {
-    startDrag(ev.id);
-  }, [startDrag]);
+  // Inbox tray drag handler is disabled with the tray.
+  // const handleDragStart = useCallback((ev: DayPlanEvent) => {
+  //   startDrag(ev.id);
+  // }, [startDrag]);
 
   const handleSave = useCallback(async (params: CreateEventParams) => {
     if (editingEv) {
@@ -809,13 +813,14 @@ export function DayPlanScreen() {
         <Text style={styles.fabText}>Add Block</Text>
       </TouchableOpacity>
 
-      {/* Inbox tray */}
+      {/* Inbox tray is removed from the Day Plan screen (code kept in InboxTray.tsx)
       <InboxTray
         events={inboxEvents}
         onDragStart={handleDragStart}
         onEventPress={(ev) => { setEditingEv(ev); setFormOpen(true); }}
         onAddEvent={() => { setEditingEv(null); setFormOpen(true); }}
       />
+      */}
 
       {/* Event form */}
       <EventFormSheet
@@ -865,7 +870,7 @@ const styles = StyleSheet.create({
   fab: {
     position:          'absolute',
     right:             SPACING[4],
-    bottom:            90,
+    bottom:            SPACING[5],
     flexDirection:     'row',
     alignItems:        'center',
     gap:               SPACING[1.5],

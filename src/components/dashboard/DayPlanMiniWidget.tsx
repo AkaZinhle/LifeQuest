@@ -147,6 +147,7 @@ const styles = StyleSheet.create({
   viewAll: { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs },
   eventList: { gap: SPACING[2] },
   miniEvent: {
+<<<<<<< Updated upstream
     flexDirection:  'row',
     alignItems:     'center',
     gap:            SPACING[2],
@@ -156,14 +157,84 @@ const styles = StyleSheet.create({
     padding:        SPACING[2],
     overflow:       'hidden',
     position:       'relative',
+=======
+    flexDirection:     'row',
+    alignItems:        'center',
+    gap:               SPACING[3],
+    borderRadius:      q.chronicle ? 4 : 18,
+    backgroundColor:   q.recessFill,
+    borderWidth:       1,
+    borderTopColor:    q.recessTop,
+    borderLeftColor:   q.recessTop,
+    borderBottomColor: q.recessBot,
+    borderRightColor:  q.recessBot,
+    paddingHorizontal: SPACING[3],
+    paddingVertical:   SPACING[3],
+>>>>>>> Stashed changes
   },
   eventProgressFill: {
     position: 'absolute', left: 0, top: 0, bottom: 0,
     borderRadius: RADIUS.lg,
   },
+<<<<<<< Updated upstream
   activeDot: {
     width: 6, height: 6, borderRadius: 3,
     position: 'absolute', left: 6, top: 6,
+=======
+  eventCheckActive: {
+    backgroundColor: q.accentSoft,
+  },
+  eventCheckDot: {
+    width:        6,
+    height:       6,
+    borderRadius: 3,
+    backgroundColor: q.gold,
+  },
+  eventInfo: { flex: 1 },
+  eventTitle: {
+    fontFamily:    FONTS.bodySemiBold,
+    fontSize:      FONT_SIZE.sm + 1,
+    color:         q.ink,
+    letterSpacing: -0.1,
+  },
+  eventMeta: {
+    fontFamily: FONTS.body,
+    fontSize:   FONT_SIZE.xs + 1,
+    color:      q.mute,
+    marginTop:  2,
+  },
+  progressPct: { fontFamily: FONTS.monoBold, fontSize: FONT_SIZE.xs, color: q.gold },
+  moreRow: { paddingVertical: 4 },
+  moreText: { fontFamily: FONTS.body, fontSize: FONT_SIZE.xs + 1, color: q.mute, textAlign: 'center' },
+  emptyWrap: {
+    flexDirection: 'row',
+    alignItems:    'center',
+    gap:           SPACING[3],
+    paddingVertical: SPACING[1],
+  },
+  emptyIcon: {
+    width:           36,
+    height:          36,
+    borderRadius:    q.chronicle ? 4 : 12,
+    backgroundColor: q.recessFill,
+    alignItems:      'center',
+    justifyContent:  'center',
+  },
+  emptyText: { flex: 1, fontFamily: FONTS.body, fontSize: FONT_SIZE.sm + 1, color: q.mute },
+  emptyAction: {
+    flexDirection:     'row',
+    alignItems:        'center',
+    gap:               4,
+    minHeight:         34,
+    paddingHorizontal: SPACING[3],
+    borderRadius:      q.chronicle ? 3 : RADIUS.full,
+    backgroundColor:   q.gold,
+  },
+  emptyActionText: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize:   FONT_SIZE.sm,
+    color:      q.night,
+>>>>>>> Stashed changes
   },
   eventInfo:      { flex: 1 },
   eventTitle:     { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs },

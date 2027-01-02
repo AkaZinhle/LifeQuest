@@ -462,7 +462,11 @@ const styles = StyleSheet.create({
     gap:               SPACING[3],
     paddingHorizontal: SPACING[4],
     paddingVertical:   SPACING[3],
+<<<<<<< Updated upstream
     borderRadius:      RADIUS.lg,
+=======
+    borderRadius:      q.chronicle ? 6 : 20,
+>>>>>>> Stashed changes
     borderWidth:       1,
   },
   folderIconWrap: {
@@ -492,7 +496,7 @@ const styles = StyleSheet.create({
     marginLeft: SPACING[1],
   },
   addNoteBtn: {
-    borderRadius:      RADIUS.full,
+    borderRadius:      q.chronicle ? 3 : RADIUS.full,
     paddingHorizontal: SPACING[3],
     paddingVertical:   SPACING[1.5],
   },
@@ -507,7 +511,11 @@ const styles = StyleSheet.create({
     paddingBottom:     SPACING[16],
   },
   entryItem: {
+<<<<<<< Updated upstream
     borderRadius: RADIUS.lg,
+=======
+    borderRadius: q.chronicle ? 6 : 20,
+>>>>>>> Stashed changes
     borderWidth:  1,
     padding:      SPACING[4],
     gap:          3,

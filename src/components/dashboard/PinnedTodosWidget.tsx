@@ -157,10 +157,27 @@ const styles = StyleSheet.create({
   countBadge:  { fontFamily: FONTS.mono, fontSize: FONT_SIZE.xs },
   viewAll:     { fontFamily: FONTS.bodySemiBold, fontSize: FONT_SIZE.xs },
   pinnedRow: {
+<<<<<<< Updated upstream
     flexDirection:    'row',
     alignItems:       'center',
     gap:              SPACING[2],
     paddingVertical:  SPACING[2],
+=======
+    flexDirection:     'row',
+    alignItems:        'center',
+    borderRadius:      q.chronicle ? 4 : 18,
+    backgroundColor:   q.recessFill,
+    borderWidth:       1,
+    borderTopColor:    q.recessTop,
+    borderLeftColor:   q.recessTop,
+    borderBottomColor: q.recessBot,
+    borderRightColor:  q.recessBot,
+    paddingLeft:       SPACING[3],
+    paddingRight:      SPACING[2],
+    paddingVertical:   SPACING[1],
+    marginBottom:      SPACING[2],
+    minHeight:         48,
+>>>>>>> Stashed changes
   },
   checkbox: {
     width:        22, height: 22,

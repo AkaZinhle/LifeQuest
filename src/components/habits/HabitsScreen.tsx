@@ -268,9 +268,15 @@ export function HabitsScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   summary: {
+<<<<<<< Updated upstream
     borderRadius: 0,
     borderWidth:  0,
     borderBottomWidth: 1,
+=======
+    marginHorizontal: SPACING[4],
+    marginTop:        SPACING[2],
+    borderRadius:     q.chronicle ? 6 : 24,
+>>>>>>> Stashed changes
   },
   summaryRow: {
     flexDirection: 'row',
@@ -320,7 +326,7 @@ const styles = StyleSheet.create({
     fontSize:   FONT_SIZE.xs,
   },
   reorderDoneBtn: {
-    borderRadius:      RADIUS.full,
+    borderRadius:      q.chronicle ? 3 : RADIUS.full,
     paddingHorizontal: SPACING[3],
     paddingVertical:   SPACING[1],
   },
@@ -350,14 +356,25 @@ const styles = StyleSheet.create({
     right:        SPACING[5],
     bottom:       SPACING[6],
     width:        56, height: 56,
-    borderRadius: 28,
+    borderRadius: q.chronicle ? 8 : 28,
     alignItems:   'center',
     justifyContent: 'center',
+<<<<<<< Updated upstream
     elevation:    8,
     shadowColor:  '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius:  8,
+=======
+    backgroundColor: q.raisedFill,
+    borderWidth:     1,
+    borderColor:     q.chronicle ? q.gold : q.glassRimTop,
+    elevation:     9,
+    shadowColor:   q.shadow,
+    shadowOffset:  { width: 5, height: 7 },
+    shadowOpacity: 0.6,
+    shadowRadius:  12,
+>>>>>>> Stashed changes
   },
   fabText: {
     fontSize:   28,

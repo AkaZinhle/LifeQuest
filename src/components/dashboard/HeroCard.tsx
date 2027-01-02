@@ -145,7 +145,70 @@ const styles = StyleSheet.create({
     marginBottom: SPACING[3],
     ...SHADOW.md,
   },
+<<<<<<< Updated upstream
   cardInner: {
+=======
+  topRow: {
+    flexDirection:  'row',
+    alignItems:     'center',
+    justifyContent: 'space-between',
+    gap:            SPACING[3],
+  },
+  left: {
+    flex: 1,
+    gap:  2,
+  },
+  greeting: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize:   FONT_SIZE.sm,
+    color:      q.mute,
+  },
+  name: {
+    fontFamily:    FONTS.displayBold,
+    fontSize:      FONT_SIZE['3xl'],
+    color:         q.ink,
+    letterSpacing: -1.2,
+  },
+
+  // Recessed info strip
+  recess: {
+    flexDirection:     'row',
+    alignItems:        'center',
+    borderRadius:      q.chronicle ? 4 : 18,
+    backgroundColor:   q.recessFill,
+    borderWidth:       1,
+    borderTopColor:    q.recessTop,
+    borderLeftColor:   q.recessTop,
+    borderBottomColor: q.recessBot,
+    borderRightColor:  q.recessBot,
+    paddingHorizontal: SPACING[4],
+    paddingVertical:   SPACING[2] + 2,
+    marginTop:         SPACING[4],
+  },
+  recessCol: { flex: 1 },
+  recessColRight: { alignItems: 'flex-end' },
+  recessDivider: {
+    width:           1,
+    height:          26,
+    backgroundColor: q.line,
+    marginHorizontal: SPACING[3],
+  },
+  recessLabel: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize:   FONT_SIZE.xs,
+    color:      q.mute,
+    marginBottom: 1,
+  },
+  recessValue: {
+    fontFamily:    FONTS.bodyBold,
+    fontSize:      FONT_SIZE.base + 1,
+    color:         q.ink,
+    letterSpacing: -0.2,
+  },
+
+  // XP bar
+  xpRow: {
+>>>>>>> Stashed changes
     flexDirection: 'row',
     alignItems:    'center',
     padding:       SPACING[4],
